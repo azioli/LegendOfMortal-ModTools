@@ -1,0 +1,77 @@
+# LegendOfMortal Mod Tools
+
+《活侠传》BepInEx 辅助工具集。目前包含：
+
+- `FlagEditor` v1.3.1
+- `FlagMappingDumper` v1.0.0
+
+本仓库只包含自编写的插件源码与成品，不包含游戏文件、第三方 Mod、存档或运行时导出的当前存档数据。
+
+## 安装
+
+1. 确认游戏已经安装 BepInEx 6（Mono）。
+2. 将仓库中的 `BepInEx` 文件夹复制到游戏根目录并合并。
+3. 完全退出并重新启动游戏。
+
+安装后的主要文件：
+
+```text
+LegendOfMortal/
+└─ BepInEx/
+   └─ plugins/
+      ├─ FlagEditor.dll
+      └─ FlagMappingDumper.dll
+```
+
+## FlagEditor
+
+游戏内按 `F7` 打开。
+
+主要功能：
+
+- 搜索并修改游戏 Flag：加减、直接设值、恢复默认、撤销。
+- 枚举并修改完整 `PlayerTalent` 人物技能表。
+- 四师兄“售卖全部物品”开关及商店重建。
+- 持久化禁用修罗场系列事件。
+- `Battle` 大规模战役直接以友军胜利进入原版结算。
+
+四师兄商店控制需要原多功能 Mod 的 `ScriptTrainer.dll`；其余功能不要求仓库分发该第三方 DLL。
+
+详细说明见 [FlagEditor 使用说明](docs/FlagEditor_使用说明.md)。
+
+## FlagMappingDumper
+
+载入存档后按 `F8`，将运行时完整 Flag 表导出到：
+
+```text
+BepInEx/plugins/flag_mapping_runtime.csv
+```
+
+导出器只读取数据，不修改 Flag。CSV 包含当前存档值，因此已被 `.gitignore` 排除，不应提交。
+
+详细说明见 [Flag Mapping 使用说明](docs/FlagMapping_使用说明.md)。
+
+## 从源码编译
+
+需要：
+
+- Windows
+- 已安装的《活侠传》
+- 游戏目录内的 BepInEx 6（Mono）
+- .NET Framework 4.x C# 编译器
+
+在 PowerShell 中执行：
+
+```powershell
+.\build.ps1 -GameDir "D:\Games\Steam\steamapps\common\LegendOfMortal"
+```
+
+脚本只引用本机游戏与 BepInEx 程序集，输出到 `BepInEx/plugins`。游戏及 BepInEx DLL 不会复制进仓库。
+
+## 使用提醒
+
+- 修改 Flag、人物技能后，游戏正常保存时会写入存档。
+- 使用前建议备份存档。
+- 某些 Flag 是计数器或多阶段状态，不一定是简单的 `0/1`。
+- 某些 Talent 是负面状态或互斥技能，不建议在不了解用途时批量修改。
+- 战役直接获胜只在 `Mortal.Battle.GameLevelManager` 有效的 `Battle` 场景中开放。
