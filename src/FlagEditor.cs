@@ -1,0 +1,1008 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Unity.Mono;
+using HarmonyLib;
+using Mortal.Battle;
+using Mortal.Core;
+using UnityEngine;
+
+namespace LegendOfMortalFlagTools
+{
+    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.3.1")]
+    public sealed class FlagEditor : BaseUnityPlugin
+    {
+        private static readonly FieldInfo DefaultField =
+            typeof(FlagData).GetField("_default", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo TalentMaxLevelField =
+            typeof(PlayerTalentData).GetField("_maxLevel", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static ConfigEntry<bool> DisableHaremEventsSetting;
+
+        private readonly List<FlagEntry> allFlags = new List<FlagEntry>();
+        private readonly List<FlagEntry> filteredFlags = new List<FlagEntry>();
+        private readonly List<TalentEntry> allTalents = new List<TalentEntry>();
+        private readonly List<TalentEntry> filteredTalents = new List<TalentEntry>();
+
+        private ConfigEntry<KeyCode> toggleKey;
+        private ConfigEntry<bool> allItemsShopEnabled;
+        private ConfigEntry<bool> disableHaremEvents;
+        private Harmony harmony;
+        private Rect windowRect = new Rect(40f, 40f, 780f, 780f);
+        private Vector2 resultScroll;
+        private Vector2 talentResultScroll;
+        private float nextHaremEnforcementTime;
+        private bool isOpen;
+        private int editorTab;
+        private string searchText = string.Empty;
+        private string lastSearchText = null;
+        private string selectedId = string.Empty;
+        private string setValueText = "0";
+        private string talentSearchText = string.Empty;
+        private string lastTalentSearchText = null;
+        private string selectedTalentId = string.Empty;
+        private string talentSetValueText = "0";
+        private string statusText = "输入 flag ID 或中文备注进行搜索。";
+        private FlagChange lastChange;
+        private TalentChange lastTalentChange;
+
+        private void Awake()
+        {
+            toggleKey = Config.Bind(
+                "FlagEditor",
+                "ToggleKey",
+                KeyCode.F7,
+                "Open or close the flag editor.");
+            allItemsShopEnabled = Config.Bind(
+                "ShopControl",
+                "AllItemsShopEnabled",
+                false,
+                "Enable ScriptTrainer's all-items fourth-brother shop.");
+            disableHaremEvents = Config.Bind(
+                "HaremControl",
+                "DisableHaremEvents",
+                false,
+                "Block the harem event series without triggering it.");
+            DisableHaremEventsSetting = disableHaremEvents;
+
+            harmony = new Harmony("LegendOfMortal.FlagEditor.HaremControl");
+            harmony.PatchAll();
+        }
+
+        private void Start()
+        {
+            string error;
+            if (!TrySetScriptTrainerShopFlag(allItemsShopEnabled.Value, out error))
+            {
+                Logger.LogWarning("Could not initialize ScriptTrainer shop flag: " + error);
+            }
+            else
+            {
+                Logger.LogInfo(
+                    "ScriptTrainer all-items shop initialized: " +
+                    (allItemsShopEnabled.Value ? "enabled" : "disabled"));
+            }
+        }
+
+        private void Update()
+        {
+            if (Input.GetKeyDown(toggleKey.Value))
+            {
+                isOpen = !isOpen;
+                if (isOpen)
+                {
+                    ReloadFlags();
+                    ReloadTalents();
+                }
+            }
+
+            if (IsHaremEventsDisabled() && Time.unscaledTime >= nextHaremEnforcementTime)
+            {
+                nextHaremEnforcementTime = Time.unscaledTime + 1f;
+                EnforceHaremDisabled();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (harmony != null)
+            {
+                harmony.UnpatchSelf();
+            }
+            DisableHaremEventsSetting = null;
+        }
+
+        private void OnGUI()
+        {
+            if (!isOpen)
+            {
+                return;
+            }
+
+            windowRect = GUI.Window(GetInstanceID(), windowRect, DrawWindow, "活侠传数据编辑器");
+        }
+
+        private void DrawWindow(int windowId)
+        {
+            GUILayout.BeginVertical();
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(
+                editorTab == 0 ? "▶ Flag 与工具" : "Flag 与工具",
+                GUILayout.Width(145f)))
+            {
+                editorTab = 0;
+            }
+            if (GUILayout.Button(
+                editorTab == 1 ? "▶ 人物技能" : "人物技能",
+                GUILayout.Width(145f)))
+            {
+                editorTab = 1;
+                ReloadTalents();
+            }
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4f);
+
+            if (editorTab == 1)
+            {
+                DrawTalentEditor();
+                GUILayout.Space(8f);
+                GUILayout.Label(statusText, GUI.skin.box, GUILayout.Height(44f));
+                GUILayout.Label(
+                    "提示：技能修改会进入当前存档。等级会限制在 0 到该技能的游戏上限之间，建议先备份存档。");
+                GUILayout.EndVertical();
+                GUI.DragWindow(new Rect(0f, 0f, windowRect.width, 24f));
+                return;
+            }
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("搜索：", GUILayout.Width(55f));
+            string newSearch = GUILayout.TextField(searchText, GUILayout.Height(24f));
+            if (!string.Equals(newSearch, searchText, StringComparison.Ordinal))
+            {
+                searchText = newSearch;
+            }
+            if (GUILayout.Button("刷新", GUILayout.Width(60f)))
+            {
+                ReloadFlags();
+            }
+            if (GUILayout.Button("关闭", GUILayout.Width(60f)))
+            {
+                isOpen = false;
+            }
+            GUILayout.EndHorizontal();
+
+            DrawShopControl();
+            GUILayout.Space(6f);
+            DrawHaremControl();
+            GUILayout.Space(6f);
+            DrawBattleControl();
+            GUILayout.Space(6f);
+
+            RefreshFilterIfNeeded();
+            GUILayout.Label(
+                "匹配 " + filteredFlags.Count + " / " + allFlags.Count +
+                "（可输入 ID，如 M10023；也可输入中文备注）");
+
+            resultScroll = GUILayout.BeginScrollView(resultScroll, GUI.skin.box, GUILayout.Height(205f));
+            int displayCount = Math.Min(filteredFlags.Count, 200);
+            for (int index = 0; index < displayCount; index++)
+            {
+                FlagEntry entry = filteredFlags[index];
+                string label = entry.Id + "    [" + entry.Data.State + "]    " + entry.ShortNote;
+                if (GUILayout.Button(label, GUILayout.Height(24f)))
+                {
+                    SelectFlag(entry);
+                }
+            }
+            if (filteredFlags.Count > displayCount)
+            {
+                GUILayout.Label("结果过多，仅显示前 " + displayCount + " 项；请继续缩小搜索范围。");
+            }
+            GUILayout.EndScrollView();
+
+            GUILayout.Space(6f);
+            DrawSelectedFlag();
+
+            GUILayout.Space(8f);
+            GUILayout.Label(statusText, GUI.skin.box, GUILayout.Height(44f));
+            GUILayout.Label("提示：修改会作用于当前游戏数据，并在游戏正常保存时写入存档。建议先备份存档。");
+
+            GUILayout.EndVertical();
+            GUI.DragWindow(new Rect(0f, 0f, windowRect.width, 24f));
+        }
+
+        private void DrawTalentEditor()
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("搜索：", GUILayout.Width(55f));
+            string newSearch = GUILayout.TextField(talentSearchText, GUILayout.Height(24f));
+            if (!string.Equals(newSearch, talentSearchText, StringComparison.Ordinal))
+            {
+                talentSearchText = newSearch;
+            }
+            if (GUILayout.Button("刷新", GUILayout.Width(60f)))
+            {
+                ReloadTalents();
+            }
+            if (GUILayout.Button("关闭", GUILayout.Width(60f)))
+            {
+                isOpen = false;
+            }
+            GUILayout.EndHorizontal();
+
+            RefreshTalentFilterIfNeeded();
+            GUILayout.Label(
+                "匹配 " + filteredTalents.Count + " / " + allTalents.Count +
+                "（可输入技能 ID、中文名称，如 9100、战术、佛学）");
+
+            talentResultScroll = GUILayout.BeginScrollView(
+                talentResultScroll,
+                GUI.skin.box,
+                GUILayout.Height(405f));
+            int displayCount = Math.Min(filteredTalents.Count, 200);
+            for (int index = 0; index < displayCount; index++)
+            {
+                TalentEntry entry = filteredTalents[index];
+                string label =
+                    entry.Id + "    [" + entry.Data.Level + "/" + entry.MaxLevel + "]    " +
+                    entry.Name;
+                if (GUILayout.Button(label, GUILayout.Height(24f)))
+                {
+                    SelectTalent(entry);
+                }
+            }
+            GUILayout.EndScrollView();
+
+            GUILayout.Space(6f);
+            DrawSelectedTalent();
+        }
+
+        private void DrawSelectedTalent()
+        {
+            TalentEntry selected = FindTalent(selectedTalentId);
+            if (selected == null)
+            {
+                GUILayout.Label("尚未选择人物技能。");
+                return;
+            }
+
+            GUILayout.Label("ID： " + selected.Id + "    名称： " + selected.Name);
+            GUILayout.Label(
+                "当前等级： " + selected.Data.Level +
+                "    游戏上限： " + selected.MaxLevel +
+                "    显示等级： " + (selected.Data.DisplayLevel ? "是" : "否"));
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("-1", GUILayout.Width(70f)))
+            {
+                ApplyTalentDelta(selected, -1);
+            }
+            if (GUILayout.Button("+1", GUILayout.Width(70f)))
+            {
+                ApplyTalentDelta(selected, 1);
+            }
+            GUILayout.Label("设定为：", GUILayout.Width(65f));
+            talentSetValueText = GUILayout.TextField(
+                talentSetValueText,
+                GUILayout.Width(90f),
+                GUILayout.Height(24f));
+            if (GUILayout.Button("设定", GUILayout.Width(70f)))
+            {
+                int value;
+                if (!int.TryParse(talentSetValueText, out value))
+                {
+                    statusText = "技能设定失败：请输入整数。";
+                }
+                else
+                {
+                    ApplyTalentSet(selected, value);
+                }
+            }
+            if (GUILayout.Button("重置为 0", GUILayout.Width(90f)))
+            {
+                ApplyTalentSet(selected, 0);
+            }
+            GUI.enabled = lastTalentChange != null;
+            if (GUILayout.Button("撤销技能修改", GUILayout.Width(120f)))
+            {
+                UndoLastTalentChange();
+            }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+        }
+
+        private void DrawShopControl()
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label("四师兄商店控制");
+
+            GUILayout.BeginHorizontal();
+            bool newEnabled = GUILayout.Toggle(
+                allItemsShopEnabled.Value,
+                "四师兄售卖全部物品",
+                GUILayout.Width(220f));
+            if (newEnabled != allItemsShopEnabled.Value)
+            {
+                ApplyShopMode(newEnabled, true);
+            }
+            if (GUILayout.Button("立即按当前模式重建商店", GUILayout.Width(190f)))
+            {
+                ApplyShopMode(allItemsShopEnabled.Value, true);
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label(
+                allItemsShopEnabled.Value
+                    ? "当前模式：全物品商店。"
+                    : "当前模式：原版商店（关闭全物品扩充）。");
+            GUILayout.EndVertical();
+        }
+
+        private void DrawHaremControl()
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label("修罗场事件控制");
+
+            FlagEntry trigger = FindEntry("M70059");
+            FlagEntry occurred = FindEntry("M70054");
+            GUILayout.BeginHorizontal();
+            bool disabled = disableHaremEvents.Value;
+            bool newDisabled = GUILayout.Toggle(
+                disabled,
+                "禁用修罗场系列事件",
+                GUILayout.Width(220f));
+            if (newDisabled != disabled)
+            {
+                ApplyHaremEventsDisabled(newDisabled);
+            }
+
+            string triggerState = trigger == null ? "?" : trigger.Data.State.ToString();
+            string occurredState = occurred == null ? "?" : occurred.Data.State.ToString();
+            GUILayout.Label("启动 M70059=" + triggerState + "    已发生 M70054=" + occurredState);
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label(
+                disabled
+                    ? "当前：已封锁 M70059=1 和 M7005 任务登记；不会启动修罗场系列事件。"
+                    : "当前：使用游戏原本的事件判断；解除禁用不会主动触发或登记事件。");
+            GUILayout.EndVertical();
+        }
+
+        private void DrawBattleControl()
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label("战斗 / 战役控制");
+
+            GameLevelManager battleManager = GameLevelManager.Instance;
+            bool canWinBattle = battleManager != null && !battleManager.IsGameOver;
+
+            GUILayout.BeginHorizontal();
+            GUI.enabled = canWinBattle;
+            if (GUILayout.Button("当前战役直接获胜（友军胜利）", GUILayout.Width(245f)))
+            {
+                ForceCurrentBattleWin();
+            }
+            GUI.enabled = true;
+
+            GUILayout.Label(
+                battleManager == null
+                    ? "当前不在战役场景。"
+                    : (battleManager.IsGameOver
+                        ? "当前战役已经结束。"
+                        : "已检测到战役，可执行正常胜利结算。"));
+            GUILayout.EndHorizontal();
+            GUILayout.EndVertical();
+        }
+
+        private void ForceCurrentBattleWin()
+        {
+            GameLevelManager battleManager = GameLevelManager.Instance;
+            if (battleManager == null)
+            {
+                statusText = "战役直接获胜失败：当前不在 Battle 战役场景。";
+                return;
+            }
+            if (battleManager.IsGameOver)
+            {
+                statusText = "战役直接获胜未执行：当前战役已经结束。";
+                return;
+            }
+
+            Time.timeScale = 1f;
+            battleManager.ShowGameOver(GameOverType.FriendWin, true);
+            statusText = "已执行战役友军胜利，并进入游戏原生结算流程。";
+            Logger.LogInfo(statusText);
+            isOpen = false;
+        }
+
+        private void DrawSelectedFlag()
+        {
+            FlagEntry selected = FindEntry(selectedId);
+            if (selected == null)
+            {
+                GUILayout.Label("尚未选择 flag。");
+                return;
+            }
+
+            int defaultValue = GetDefaultValue(selected.Data);
+            GUILayout.Label("ID： " + selected.Id);
+            GUILayout.Label("名称/备注： " + selected.Note);
+            GUILayout.Label("当前值： " + selected.Data.State + "    默认值： " + defaultValue);
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("-10")) ApplyDelta(selected, -10);
+            if (GUILayout.Button("-1")) ApplyDelta(selected, -1);
+            if (GUILayout.Button("+1")) ApplyDelta(selected, 1);
+            if (GUILayout.Button("+10")) ApplyDelta(selected, 10);
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("设定为：", GUILayout.Width(65f));
+            setValueText = GUILayout.TextField(setValueText, GUILayout.Width(140f), GUILayout.Height(24f));
+            if (GUILayout.Button("设定", GUILayout.Width(80f)))
+            {
+                int value;
+                if (!int.TryParse(setValueText, out value))
+                {
+                    statusText = "设定失败：请输入有效整数。";
+                }
+                else
+                {
+                    ApplySet(selected, value);
+                }
+            }
+            if (GUILayout.Button("恢复默认 " + defaultValue, GUILayout.Width(125f)))
+            {
+                ApplySet(selected, defaultValue);
+            }
+            GUI.enabled = lastChange != null;
+            if (GUILayout.Button("撤销上次修改", GUILayout.Width(125f)))
+            {
+                UndoLastChange();
+            }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+        }
+
+        private void ReloadTalents()
+        {
+            allTalents.Clear();
+            filteredTalents.Clear();
+            lastTalentSearchText = null;
+
+            PlayerStatManagerData manager = PlayerStatManagerData.Instance;
+            if (manager == null || manager.Talents == null || manager.Talents.List == null)
+            {
+                statusText = "人物技能数据尚未载入；请进入游戏或载入存档后点击“刷新”。";
+                return;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (PlayerTalentData talent in manager.Talents.List)
+            {
+                if (talent == null || string.IsNullOrEmpty(talent.Id) || !seen.Add(talent.Id))
+                {
+                    continue;
+                }
+
+                allTalents.Add(
+                    new TalentEntry(
+                        talent,
+                        ResolveTalentName(talent),
+                        GetTalentMaxLevel(talent)));
+            }
+
+            allTalents.Sort(delegate(TalentEntry left, TalentEntry right)
+            {
+                return string.CompareOrdinal(left.Id, right.Id);
+            });
+
+            statusText =
+                "已载入 " + allTalents.Count +
+                " 个人物技能（包含学问、被动、战斗技能和状态类 Talent）。";
+        }
+
+        private void RefreshTalentFilterIfNeeded()
+        {
+            if (string.Equals(
+                talentSearchText,
+                lastTalentSearchText,
+                StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            filteredTalents.Clear();
+            string term = (talentSearchText ?? string.Empty).Trim();
+            foreach (TalentEntry entry in allTalents)
+            {
+                if (term.Length == 0 ||
+                    entry.Id.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    entry.Name.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    filteredTalents.Add(entry);
+                }
+            }
+
+            lastTalentSearchText = talentSearchText;
+            talentResultScroll = Vector2.zero;
+        }
+
+        private void SelectTalent(TalentEntry entry)
+        {
+            selectedTalentId = entry.Id;
+            talentSetValueText = entry.Data.Level.ToString();
+            statusText = "已选择人物技能 " + entry.Id + "（" + entry.Name + "）。";
+        }
+
+        private void ApplyTalentDelta(TalentEntry entry, int delta)
+        {
+            int oldValue = entry.Data.Level;
+            PlayerStatManagerData.Instance.Talents.Add(entry.Id, delta);
+            int newValue = entry.Data.Level;
+            lastTalentChange = new TalentChange(entry.Id, oldValue, newValue);
+            talentSetValueText = newValue.ToString();
+            statusText =
+                entry.Id + " " + entry.Name + "： " +
+                oldValue + " -> " + newValue +
+                "（增量 " + FormatSigned(delta) + "）";
+        }
+
+        private void ApplyTalentSet(TalentEntry entry, int requestedValue)
+        {
+            int value = Math.Max(0, Math.Min(requestedValue, entry.MaxLevel));
+            int oldValue = entry.Data.Level;
+            PlayerStatManagerData.Instance.Talents.Set(entry.Id, value);
+            int newValue = entry.Data.Level;
+            lastTalentChange = new TalentChange(entry.Id, oldValue, newValue);
+            talentSetValueText = newValue.ToString();
+            statusText =
+                entry.Id + " " + entry.Name + "： " +
+                oldValue + " -> " + newValue +
+                (value == requestedValue
+                    ? "（直接设定）"
+                    : "（输入值已限制到 0-" + entry.MaxLevel + "）");
+        }
+
+        private void UndoLastTalentChange()
+        {
+            if (lastTalentChange == null)
+            {
+                return;
+            }
+
+            TalentEntry entry = FindTalent(lastTalentChange.Id);
+            if (entry == null)
+            {
+                statusText = "技能撤销失败：找不到 " + lastTalentChange.Id + "。";
+                return;
+            }
+
+            int currentValue = entry.Data.Level;
+            PlayerStatManagerData.Instance.Talents.Set(entry.Id, lastTalentChange.OldValue);
+            talentSetValueText = lastTalentChange.OldValue.ToString();
+            statusText =
+                "已撤销技能修改 " + entry.Id + " " + entry.Name + "： " +
+                currentValue + " -> " + lastTalentChange.OldValue;
+            lastTalentChange = null;
+        }
+
+        private void ReloadFlags()
+        {
+            allFlags.Clear();
+            filteredFlags.Clear();
+            lastSearchText = null;
+
+            MissionManagerData manager = MissionManagerData.Instance;
+            if (manager == null || manager.FlagsCollection == null)
+            {
+                statusText = "Flag 数据尚未载入；请进入游戏或载入存档后点击“刷新”。";
+                return;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (FlagCollectionData collection in manager.FlagsCollection)
+            {
+                if (collection == null || collection.List == null)
+                {
+                    continue;
+                }
+
+                foreach (FlagData flag in collection.List)
+                {
+                    if (flag == null || string.IsNullOrEmpty(flag.name) || !seen.Add(flag.name))
+                    {
+                        continue;
+                    }
+
+                    allFlags.Add(new FlagEntry(flag));
+                }
+            }
+
+            allFlags.Sort(delegate(FlagEntry left, FlagEntry right)
+            {
+                return string.CompareOrdinal(left.Id, right.Id);
+            });
+
+            statusText = "已载入 " + allFlags.Count + " 个 flag。选择项目后再执行修改。";
+        }
+
+        private void RefreshFilterIfNeeded()
+        {
+            if (string.Equals(searchText, lastSearchText, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            filteredFlags.Clear();
+            string term = (searchText ?? string.Empty).Trim();
+
+            foreach (FlagEntry entry in allFlags)
+            {
+                if (term.Length == 0 ||
+                    entry.Id.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    entry.Note.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    filteredFlags.Add(entry);
+                }
+            }
+
+            lastSearchText = searchText;
+            resultScroll = Vector2.zero;
+        }
+
+        private void SelectFlag(FlagEntry entry)
+        {
+            selectedId = entry.Id;
+            setValueText = entry.Data.State.ToString();
+            statusText = "已选择 " + entry.Id + "。";
+        }
+
+        private void ApplyDelta(FlagEntry entry, int delta)
+        {
+            int oldValue = entry.Data.State;
+            MissionManagerData.Instance.AddFlag(entry.Id, delta);
+            int newValue = entry.Data.State;
+            lastChange = new FlagChange(entry.Id, oldValue, newValue);
+            setValueText = newValue.ToString();
+            statusText = entry.Id + "： " + oldValue + " -> " + newValue +
+                         "（增量 " + FormatSigned(delta) + "）";
+        }
+
+        private void ApplySet(FlagEntry entry, int value)
+        {
+            int oldValue = entry.Data.State;
+            MissionManagerData.Instance.SetFlag(entry.Id, value);
+            int newValue = entry.Data.State;
+            lastChange = new FlagChange(entry.Id, oldValue, newValue);
+            setValueText = newValue.ToString();
+            statusText = entry.Id + "： " + oldValue + " -> " + newValue + "（直接设定）";
+        }
+
+        private void ApplyHaremEventsDisabled(bool disabled)
+        {
+            disableHaremEvents.Value = disabled;
+            if (disabled)
+            {
+                EnforceHaremDisabled();
+                statusText =
+                    "已禁用修罗场系列事件：M70059 的启动写入及 M7005 任务登记都会被拦截。";
+            }
+            else
+            {
+                statusText =
+                    "已解除修罗场事件禁用：恢复游戏原本判断，未主动触发或登记任何事件。";
+            }
+            Logger.LogInfo(statusText);
+        }
+
+        private void EnforceHaremDisabled()
+        {
+            if (!IsHaremEventsDisabled())
+            {
+                return;
+            }
+
+            MissionManagerData manager = MissionManagerData.Instance;
+            if (manager == null)
+            {
+                return;
+            }
+
+            FlagData trigger = manager.GetFlag("M70059");
+            if (trigger != null && trigger.State != 0)
+            {
+                manager.SetFlag("M70059", 0);
+            }
+        }
+
+        private static bool IsHaremEventsDisabled()
+        {
+            return DisableHaremEventsSetting != null && DisableHaremEventsSetting.Value;
+        }
+
+        [HarmonyPatch(typeof(MissionManagerData), "SetFlag")]
+        private static class BlockHaremTriggerFlagPatch
+        {
+            private static void Prefix(string name, ref int value)
+            {
+                if (IsHaremEventsDisabled() &&
+                    string.Equals(name, "M70059", StringComparison.Ordinal) &&
+                    value != 0)
+                {
+                    value = 0;
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(PlayerStatManagerData), "SetMissionTime")]
+        private static class BlockHaremMissionTimePatch
+        {
+            private static bool Prefix(string name)
+            {
+                return !IsHaremEventsDisabled() ||
+                       !string.Equals(name, "M7005", StringComparison.Ordinal);
+            }
+        }
+
+        private void UndoLastChange()
+        {
+            if (lastChange == null)
+            {
+                return;
+            }
+
+            FlagEntry entry = FindEntry(lastChange.Id);
+            if (entry == null)
+            {
+                statusText = "撤销失败：找不到 " + lastChange.Id + "。";
+                return;
+            }
+
+            int currentValue = entry.Data.State;
+            MissionManagerData.Instance.SetFlag(entry.Id, lastChange.OldValue);
+            statusText = "已撤销 " + entry.Id + "： " + currentValue + " -> " + lastChange.OldValue;
+            setValueText = lastChange.OldValue.ToString();
+            lastChange = null;
+        }
+
+        private void ApplyShopMode(bool enabled, bool rebuild)
+        {
+            allItemsShopEnabled.Value = enabled;
+
+            string error;
+            if (!TrySetScriptTrainerShopFlag(enabled, out error))
+            {
+                statusText = "商店开关设置失败：" + error;
+                Logger.LogWarning(statusText);
+                return;
+            }
+
+            if (!rebuild)
+            {
+                statusText = enabled ? "已开启全物品商店。" : "已关闭全物品商店。";
+                return;
+            }
+
+            ShopDatabase shop = ShopDatabase.Instance;
+            if (shop == null)
+            {
+                statusText = "开关已保存；商店数据尚未载入，将在读档时生效。";
+                return;
+            }
+
+            shop.NewShop();
+            statusText =
+                (enabled ? "已重建为全物品商店。" : "已重建为原版商店。") +
+                " 书籍 " + shop.Books.Count +
+                "，杂物 " + shop.Miscs.Count +
+                "，消耗品 " + shop.Consumables.Count +
+                "，特殊物品 " + shop.Specials.Count + "。";
+            Logger.LogInfo(statusText);
+        }
+
+        private static bool TrySetScriptTrainerShopFlag(bool enabled, out string error)
+        {
+            error = string.Empty;
+            Type trainerType = null;
+
+            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                trainerType = assembly.GetType("ScriptTrainer.ScriptTrainer", false);
+                if (trainerType != null)
+                {
+                    break;
+                }
+            }
+
+            if (trainerType == null)
+            {
+                error = "未找到 ScriptTrainer 插件。";
+                return false;
+            }
+
+            PropertyInfo property = trainerType.GetProperty(
+                "AllItems",
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            if (property == null)
+            {
+                error = "未找到 ScriptTrainer.AllItems 配置。";
+                return false;
+            }
+
+            object configEntry = property.GetValue(null, null);
+            if (configEntry == null)
+            {
+                error = "ScriptTrainer.AllItems 尚未初始化。";
+                return false;
+            }
+
+            PropertyInfo valueProperty = configEntry.GetType().GetProperty("Value");
+            if (valueProperty == null)
+            {
+                error = "无法访问 ScriptTrainer.AllItems.Value。";
+                return false;
+            }
+
+            valueProperty.SetValue(configEntry, enabled, null);
+            return true;
+        }
+
+        private TalentEntry FindTalent(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                return null;
+            }
+
+            foreach (TalentEntry entry in allTalents)
+            {
+                if (string.Equals(entry.Id, id, StringComparison.Ordinal))
+                {
+                    return entry;
+                }
+            }
+
+            return null;
+        }
+
+        private static string ResolveTalentName(PlayerTalentData talent)
+        {
+            string key = talent.GetIdKey();
+            try
+            {
+                LocalizationManager localization = LocalizationManager.Instance;
+                if (localization != null && localization.LocaleResolver != null)
+                {
+                    string value = localization.LocaleResolver.GetString(key);
+                    if (!string.IsNullOrEmpty(value))
+                    {
+                        return value;
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return string.IsNullOrEmpty(key) ? talent.Id : key;
+        }
+
+        private static int GetTalentMaxLevel(PlayerTalentData talent)
+        {
+            if (TalentMaxLevelField == null)
+            {
+                return Math.Max(1, talent.Level);
+            }
+
+            object value = TalentMaxLevelField.GetValue(talent);
+            return value is int ? Math.Max(0, (int)value) : Math.Max(1, talent.Level);
+        }
+
+        private FlagEntry FindEntry(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                return null;
+            }
+
+            foreach (FlagEntry entry in allFlags)
+            {
+                if (string.Equals(entry.Id, id, StringComparison.Ordinal))
+                {
+                    return entry;
+                }
+            }
+
+            return null;
+        }
+
+        private static int GetDefaultValue(FlagData flag)
+        {
+            return DefaultField == null ? 0 : (int)DefaultField.GetValue(flag);
+        }
+
+        private static string FormatSigned(int value)
+        {
+            return value > 0 ? "+" + value : value.ToString();
+        }
+
+        private sealed class TalentEntry
+        {
+            public readonly PlayerTalentData Data;
+            public readonly string Id;
+            public readonly string Name;
+            public readonly int MaxLevel;
+
+            public TalentEntry(PlayerTalentData data, string name, int maxLevel)
+            {
+                Data = data;
+                Id = data.Id ?? string.Empty;
+                Name = string.IsNullOrEmpty(name) ? Id : name;
+                MaxLevel = maxLevel;
+            }
+        }
+
+        private sealed class TalentChange
+        {
+            public readonly string Id;
+            public readonly int OldValue;
+            public readonly int NewValue;
+
+            public TalentChange(string id, int oldValue, int newValue)
+            {
+                Id = id;
+                OldValue = oldValue;
+                NewValue = newValue;
+            }
+        }
+
+        private sealed class FlagEntry
+        {
+            public readonly FlagData Data;
+            public readonly string Id;
+            public readonly string Note;
+            public readonly string ShortNote;
+
+            public FlagEntry(FlagData data)
+            {
+                Data = data;
+                Id = data.name ?? string.Empty;
+                Note = NormalizeNote(data.DevNote);
+                ShortNote = FirstLine(Note);
+            }
+
+            private static string NormalizeNote(string value)
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    return "（无开发备注）";
+                }
+                return value.Trim();
+            }
+
+            private static string FirstLine(string value)
+            {
+                int newline = value.IndexOf('\n');
+                return newline < 0 ? value : value.Substring(0, newline).Trim();
+            }
+        }
+
+        private sealed class FlagChange
+        {
+            public readonly string Id;
+            public readonly int OldValue;
+            public readonly int NewValue;
+
+            public FlagChange(string id, int oldValue, int newValue)
+            {
+                Id = id;
+                OldValue = oldValue;
+                NewValue = newValue;
+            }
+        }
+    }
+}
