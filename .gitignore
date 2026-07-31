@@ -1,0 +1,22 @@
+# Runtime output containing current save values
+flag_mapping_runtime.csv
+**/flag_mapping_runtime.csv
+
+# BepInEx runtime files
+BepInEx/config/
+BepInEx/cache/
+BepInEx/LogOutput.log
+
+# Local build and backup files
+bin/
+obj/
+*.bak
+*.bak.*
+*.pdb
+
+# Editor / OS
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
