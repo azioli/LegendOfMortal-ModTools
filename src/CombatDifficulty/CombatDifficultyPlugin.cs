@@ -16,20 +16,21 @@ namespace LegendOfMortalCombatDifficulty
     {
         public const string PluginGuid = "LegendOfMortal.CombatDifficulty";
         public const string PluginName = "Combat Difficulty";
-        public const string PluginVersion = "1.2.1";
+        public const string PluginVersion = "1.3.0";
 
         private static CombatDifficultyPlugin instance;
 
         private ConfigEntry<KeyCode> toggleKey;
         private ConfigEntry<bool> difficultyEnabled;
         private ConfigEntry<int> enhancementStrength;
+        private ConfigEntry<int> staminaMultiplierPercent;
         private ConfigEntry<bool> smartEnemyActions;
         private ConfigEntry<int> smartActionChance;
         private ConfigEntry<bool> reduceIntentDisplay;
         private ConfigEntry<int> intentDisplayPercent;
 
         private Harmony harmony;
-        private Rect windowRect = new Rect(40f, 120f, 470f, 405f);
+        private Rect windowRect = new Rect(40f, 120f, 470f, 455f);
         private bool windowOpen;
         private bool enemyDataScaled;
         private bool enemyRuntimeScaled;
@@ -78,6 +79,13 @@ namespace LegendOfMortalCombatDifficulty
                 new ConfigDescription(
                     "Strength applied to every enemy. 100 is the recommended baseline.",
                     new AcceptableValueRange<int>(0, 500)));
+            staminaMultiplierPercent = Config.Bind(
+                "Difficulty",
+                "StaminaMultiplierPercent",
+                100,
+                new ConfigDescription(
+                    "Independent multiplier for enemy combat stamina (Qi). 100 keeps the original value.",
+                    new AcceptableValueRange<int>(50, 300)));
             smartEnemyActions = Config.Bind(
                 "Difficulty",
                 "SmartEnemyActions",
@@ -152,11 +160,19 @@ namespace LegendOfMortalCombatDifficulty
                 out previewUtility);
             GUILayout.Label(
                 string.Format(
-                    "所有敌人：生命 ×{0:0.00}，攻击 ×{1:0.00}，气力/轻功 ×{2:0.00}",
+                    "所有敌人：生命 ×{0:0.00}，攻击 ×{1:0.00}，体力/轻功 ×{2:0.00}",
                     previewHealth,
                     previewOffense,
                     previewUtility),
                 GUI.skin.box);
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("气力倍率：", GUILayout.Width(115f));
+            int newStaminaMultiplier = Mathf.RoundToInt(
+                GUILayout.HorizontalSlider(staminaMultiplierPercent.Value, 50f, 300f));
+            GUILayout.Label(newStaminaMultiplier + "%", GUILayout.Width(48f));
+            GUILayout.EndHorizontal();
+            SetConfigValue(staminaMultiplierPercent, newStaminaMultiplier);
 
             GUILayout.Space(6f);
             bool smart = GUILayout.Toggle(smartEnemyActions.Value, "智能出招");
@@ -246,7 +262,8 @@ namespace LegendOfMortalCombatDifficulty
             enemyRuntimeScaled = false;
             lastPlayerAction = (CombatActionType)0;
 
-            if (enhancementStrength.Value <= 0)
+            float staminaScale = GetStaminaScale();
+            if (enhancementStrength.Value <= 0 && Mathf.Approximately(staminaScale, 1f))
             {
                 return;
             }
@@ -259,7 +276,12 @@ namespace LegendOfMortalCombatDifficulty
                 out healthScale,
                 out offenseScale,
                 out utilityScale);
-            ScaleEnemyData(stat, healthScale, offenseScale, utilityScale);
+            ScaleEnemyData(
+                stat,
+                healthScale,
+                offenseScale,
+                utilityScale,
+                staminaScale);
             // Keep the scaled fields on the original data for the duration of the
             // fight. ModifyHealth clamps against CombatStat.MaxHealth instead of
             // the controller's captured MaxHealth item, and other runtime systems
@@ -300,15 +322,16 @@ namespace LegendOfMortalCombatDifficulty
                 out healthScale,
                 out offenseScale,
                 out utilityScale);
+            float staminaScale = GetStaminaScale();
 
-            if (enhancementStrength.Value > 0)
+            if (enhancementStrength.Value > 0 || !Mathf.Approximately(staminaScale, 1f))
             {
                 enemyData.CurrentHealth = ScalePositive(
                     enemyOriginalStats.DefaultHealth,
                     healthScale);
                 enemyData.CurrentStamina = ScaleNonNegative(
                     enemyOriginalStats.DefaultStamina,
-                    utilityScale);
+                    staminaScale);
             }
 
             enemyRuntimeScaled = true;
@@ -317,14 +340,15 @@ namespace LegendOfMortalCombatDifficulty
                 ? PlayerStatManagerData.Instance.CurrentSceneKey
                 : "unknown";
             lastSummary = string.Format(
-                "本场 {0}：玩家战力 {1}，敌方 {2} → {3}\n生命 ×{4:0.00}，攻击 ×{5:0.00}，气力/轻功 ×{6:0.00}",
+                "本场 {0}：玩家战力 {1}，敌方 {2} → {3}\n生命 ×{4:0.00}，攻击 ×{5:0.00}，体力/轻功 ×{6:0.00}，气力 ×{7:0.00}",
                 sceneKey,
                 playerPower,
                 enemyBasePower,
                 enemyFinalPower,
                 healthScale,
                 offenseScale,
-                utilityScale);
+                utilityScale,
+                staminaScale);
             Logger.LogInfo(lastSummary.Replace("\n", " | "));
         }
 
@@ -375,7 +399,8 @@ namespace LegendOfMortalCombatDifficulty
             CombatStat stat,
             float healthScale,
             float offenseScale,
-            float utilityScale)
+            float utilityScale,
+            float staminaScale)
         {
             stat.MaxHealth = ScalePositive(stat.MaxHealth, healthScale);
             stat.DefaultHealth = ScalePositive(stat.DefaultHealth, healthScale);
@@ -389,8 +414,13 @@ namespace LegendOfMortalCombatDifficulty
 
             stat.Stamina = ScaleNonNegative(stat.Stamina, utilityScale);
             stat.Dexterity = ScaleNonNegative(stat.Dexterity, utilityScale);
-            stat.MaxStamina = ScalePositive(stat.MaxStamina, utilityScale);
-            stat.DefaultStamina = ScaleNonNegative(stat.DefaultStamina, utilityScale);
+            stat.MaxStamina = ScalePositive(stat.MaxStamina, staminaScale);
+            stat.DefaultStamina = ScaleNonNegative(stat.DefaultStamina, staminaScale);
+        }
+
+        private float GetStaminaScale()
+        {
+            return Mathf.Clamp(staminaMultiplierPercent.Value, 50, 300) / 100f;
         }
 
         private static void GetEnhancementScales(
