@@ -6,6 +6,6 @@ namespace DiceMaster
 
 		public const string PLUGIN_NAME = "DiceMaster";
 
-		public const string PLUGIN_VERSION = "1.1.0";
+		public const string PLUGIN_VERSION = "1.2.0";
 	}
 }

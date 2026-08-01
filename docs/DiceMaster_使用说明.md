@@ -1,6 +1,6 @@
 # DiceMaster 使用说明
 
-当前版本：`1.1.0`
+当前版本：`1.2.0`
 
 本模块以当前实际安装的 `骰子大师 v3 修正版（显示选项结果）` 为功能基线，保留原来的独立窗口、配置名称和控骰输入框，并新增剧情屏幕即时显示条件。
 
@@ -36,6 +36,12 @@ EnableDiceController = false
 
 原 v3 会把剧情分支、剧情检查点和任务检查结果写入回想/对话历史。
 
+本版本也可以在 `Tab` 窗口顶部即时开关“剧情回想记录分支与任务检查”。关闭后，之后的检查不再写入回想/对话历史；已经存在的历史记录不会被删除。对应配置为：
+
+```ini
+DisplayConditionInHistory = true
+```
+
 本版本新增：
 
 ```ini
@@ -64,6 +70,7 @@ DisplayConditionOnScreen = true
 - `EnableDiceController`：启用控骰与重新掷骰。
 - `EnableOptionInfo`：启用选项、分支、事件和任务解析。
 - `DisplayConditionOnScreen`：将分支与任务检查即时显示到剧情屏幕。
+- `DisplayConditionInHistory`：将分支与任务检查写入回想/对话历史，可在 `Tab` 窗口即时切换。
 - `LogMenuToggleKey`：DiceMaster 窗口按键，默认 `Tab`。
 - `SpeedUpKey`：保留原 v3 配置项以兼容旧配置。
 

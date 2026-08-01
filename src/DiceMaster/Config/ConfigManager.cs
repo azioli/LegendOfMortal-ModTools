@@ -18,6 +18,8 @@ namespace DiceMaster.Config
 
 		public static ConfigElement<bool> DisplayConditionOnScreen;
 
+		public static ConfigElement<bool> DisplayConditionInHistory;
+
 		public static ConfigElement<KeyCode> LogMenuToggleKey;
 
 		public static ConfigElement<KeyCode> SpeedUpKey;
@@ -91,6 +93,10 @@ namespace DiceMaster.Config
 			DisplayConditionOnScreen = new ConfigElement<bool>(
 				"DisplayConditionOnScreen",
 				"Display DiceMaster branch and mission checks on the story screen",
+				defaultValue: true);
+			DisplayConditionInHistory = new ConfigElement<bool>(
+				"DisplayConditionInHistory",
+				"Write DiceMaster branch and mission checks to narrative history",
 				defaultValue: true);
 			LogMenuToggleKey = new ConfigElement<KeyCode>("LogMenuToggleKey", "Log menu toggle key", KeyCode.Tab);
 			SpeedUpKey = new ConfigElement<KeyCode>("SpeedUpKey", "Speed up key", KeyCode.LeftControl);
