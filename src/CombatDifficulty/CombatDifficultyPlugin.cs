@@ -16,7 +16,7 @@ namespace LegendOfMortalCombatDifficulty
     {
         public const string PluginGuid = "LegendOfMortal.CombatDifficulty";
         public const string PluginName = "Combat Difficulty";
-        public const string PluginVersion = "1.2.0";
+        public const string PluginVersion = "1.2.1";
 
         private static CombatDifficultyPlugin instance;
 
@@ -31,7 +31,7 @@ namespace LegendOfMortalCombatDifficulty
         private Harmony harmony;
         private Rect windowRect = new Rect(40f, 120f, 470f, 405f);
         private bool windowOpen;
-        private bool enemyDataTemporarilyScaled;
+        private bool enemyDataScaled;
         private bool enemyRuntimeScaled;
         private CombatStat activeEnemyData;
         private EnemyStatSnapshot enemyOriginalStats;
@@ -260,24 +260,11 @@ namespace LegendOfMortalCombatDifficulty
                 out offenseScale,
                 out utilityScale);
             ScaleEnemyData(stat, healthScale, offenseScale, utilityScale);
-            enemyDataTemporarilyScaled = true;
-        }
-
-        internal void FinishEnemyStatSetup(CombatActionController actionController)
-        {
-            if (!enemyDataTemporarilyScaled || activeEnemyData == null)
-            {
-                return;
-            }
-
-            CombatManager manager = CombatManager.Instance;
-            if (manager == null || manager.EnemyAction != actionController)
-            {
-                return;
-            }
-
-            enemyOriginalStats.RestoreBaseValues(activeEnemyData);
-            enemyDataTemporarilyScaled = false;
+            // Keep the scaled fields on the original data for the duration of the
+            // fight. ModifyHealth clamps against CombatStat.MaxHealth instead of
+            // the controller's captured MaxHealth item, and other runtime systems
+            // may also read the data object after controller initialization.
+            enemyDataScaled = true;
         }
 
         internal void ApplyAdaptiveDifficulty(CombatManager manager)
@@ -600,14 +587,14 @@ namespace LegendOfMortalCombatDifficulty
 
         internal void ReleaseEnemyState()
         {
-            if (enemyDataTemporarilyScaled && activeEnemyData != null)
+            if (enemyDataScaled && activeEnemyData != null)
             {
                 enemyOriginalStats.RestoreBaseValues(activeEnemyData);
             }
 
             activeEnemyData = null;
             enemyOriginalStats = default(EnemyStatSnapshot);
-            enemyDataTemporarilyScaled = false;
+            enemyDataScaled = false;
             enemyRuntimeScaled = false;
             lastPlayerAction = (CombatActionType)0;
         }
@@ -734,7 +721,7 @@ namespace LegendOfMortalCombatDifficulty
         }
 
         [HarmonyPatch(typeof(CombatActionController), "SetStat")]
-        private static class EnemyStatClonePatch
+        private static class EnemyStatScalingPatch
         {
             private static void Prefix(
                 CombatActionController __instance,
@@ -746,13 +733,6 @@ namespace LegendOfMortalCombatDifficulty
                 }
             }
 
-            private static void Postfix(CombatActionController __instance)
-            {
-                if (instance != null)
-                {
-                    instance.FinishEnemyStatSetup(__instance);
-                }
-            }
         }
 
         [HarmonyPatch(typeof(CombatManager), "SetPlayerStat")]
