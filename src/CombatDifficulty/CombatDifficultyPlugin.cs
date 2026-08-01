@@ -16,7 +16,7 @@ namespace LegendOfMortalCombatDifficulty
     {
         public const string PluginGuid = "LegendOfMortal.CombatDifficulty";
         public const string PluginName = "Combat Difficulty";
-        public const string PluginVersion = "1.1.1";
+        public const string PluginVersion = "1.2.0";
 
         private static CombatDifficultyPlugin instance;
 
@@ -77,7 +77,7 @@ namespace LegendOfMortalCombatDifficulty
                 100,
                 new ConfigDescription(
                     "Strength applied to every enemy. 100 is the recommended baseline.",
-                    new AcceptableValueRange<int>(0, 300)));
+                    new AcceptableValueRange<int>(0, 500)));
             smartEnemyActions = Config.Bind(
                 "Difficulty",
                 "SmartEnemyActions",
@@ -140,7 +140,7 @@ namespace LegendOfMortalCombatDifficulty
             GUILayout.Space(6f);
             GUILayout.Label("全体强化强度：" + enhancementStrength.Value + "%");
             int newStrength = Mathf.RoundToInt(
-                GUILayout.HorizontalSlider(enhancementStrength.Value, 0f, 300f));
+                GUILayout.HorizontalSlider(enhancementStrength.Value, 0f, 500f));
             SetConfigValue(enhancementStrength, newStrength);
             float previewHealth;
             float previewOffense;
@@ -412,7 +412,7 @@ namespace LegendOfMortalCombatDifficulty
             out float offenseScale,
             out float utilityScale)
         {
-            float intensity = Mathf.Clamp(strengthPercent, 0, 300) / 100f;
+            float intensity = Mathf.Clamp(strengthPercent, 0, 500) / 100f;
             healthScale = 1f + 0.65f * intensity;
             offenseScale = 1f + 0.50f * intensity;
             utilityScale = 1f + 0.30f * intensity;
