@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace DiceMaster
 {
-	[BepInPlugin("DiceMaster", "DiceMaster", "1.1.0")]
+	[BepInPlugin("DiceMaster", "DiceMaster", "1.2.0")]
 	public class DicePlugin : BaseUnityPlugin
 	{
 		public static class Constants
@@ -215,6 +215,15 @@ namespace DiceMaster
 			if (newDisplayOnScreen != displayOnScreen)
 			{
 				ConfigManager.DisplayConditionOnScreen.Value = newDisplayOnScreen;
+			}
+
+			bool displayInHistory = ConfigManager.DisplayConditionInHistory.Value;
+			bool newDisplayInHistory = GUILayout.Toggle(
+				displayInHistory,
+				"剧情回想记录分支与任务检查");
+			if (newDisplayInHistory != displayInHistory)
+			{
+				ConfigManager.DisplayConditionInHistory.Value = newDisplayInHistory;
 			}
 
 			GUILayout.BeginHorizontal();

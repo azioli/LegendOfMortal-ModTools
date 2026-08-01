@@ -223,7 +223,7 @@ namespace DiceMaster
 		{
 			string text = Regex.Replace(message, "^\\s*$\\n|\\r", string.Empty, RegexOptions.Multiline).Trim();
 			NarrativeLog narrativeLog = FungusManager.Instance.NarrativeLog;
-			if (narrativeLog != null)
+			if (ConfigManager.DisplayConditionInHistory.Value && narrativeLog != null)
 			{
 				NarrativeLogEntry entry = new NarrativeLogEntry
 				{
