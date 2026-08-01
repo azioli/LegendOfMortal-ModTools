@@ -64,6 +64,25 @@
 
 这个功能与原 Mod 的单挑/战斗直接获胜不同；后者使用的是 `CombatManager.GameOver(true)`。插件不会在普通剧情、自由活动或单挑场景中伪造战役胜利。
 
+## 检查点更新显示
+
+在 `F7 → Flag 与工具 → 检查点更新显示` 中提供：
+
+- `在剧情屏幕显示 SetFlag / AddFlag 更新`
+- 检查点提示颜色设置，默认为 `#50c8ff`
+
+功能默认关闭。开启后，游戏调用 `MissionManagerData.SetFlag` 或 `AddFlag` 时，会在剧情屏幕显示最终实际值：
+
+```text
+[检查点更新] 中文开发备注=数值
+```
+
+中文名称优先读取 `FlagData.DevNote`；没有开发备注时显示 Flag ID。该开关独立于骰子大师，不会修改骰子、分支条件或事件结果。
+
+如果同时安装 `MortalControlMyDestiny` 并开启其中的 `DisplayFlagChanged`，同一次更新可能显示两遍；应只保留一个检查点显示开关。
+
+此功能的需求与行为参考 [MortalControlMyDestiny](https://github.com/YaN9Yu96/MortalControlMyDestiny)，实现为本插件内的独立 Harmony 补丁。
+
 ## 四师兄商店控制
 
 F7 编辑器顶部提供：

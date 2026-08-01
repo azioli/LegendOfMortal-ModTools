@@ -7,11 +7,12 @@ using BepInEx.Unity.Mono;
 using HarmonyLib;
 using Mortal.Battle;
 using Mortal.Core;
+using Mortal.Story;
 using UnityEngine;
 
 namespace LegendOfMortalFlagTools
 {
-    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.3.1")]
+    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.4.0")]
     public sealed class FlagEditor : BaseUnityPlugin
     {
         private static readonly FieldInfo DefaultField =
@@ -19,6 +20,8 @@ namespace LegendOfMortalFlagTools
         private static readonly FieldInfo TalentMaxLevelField =
             typeof(PlayerTalentData).GetField("_maxLevel", BindingFlags.Instance | BindingFlags.NonPublic);
         private static ConfigEntry<bool> DisableHaremEventsSetting;
+        private static ConfigEntry<bool> DisplayCheckpointUpdatesSetting;
+        private static ConfigEntry<string> CheckpointColorSetting;
 
         private readonly List<FlagEntry> allFlags = new List<FlagEntry>();
         private readonly List<FlagEntry> filteredFlags = new List<FlagEntry>();
@@ -28,6 +31,8 @@ namespace LegendOfMortalFlagTools
         private ConfigEntry<KeyCode> toggleKey;
         private ConfigEntry<bool> allItemsShopEnabled;
         private ConfigEntry<bool> disableHaremEvents;
+        private ConfigEntry<bool> displayCheckpointUpdates;
+        private ConfigEntry<string> checkpointColor;
         private Harmony harmony;
         private Rect windowRect = new Rect(40f, 40f, 780f, 780f);
         private Vector2 resultScroll;
@@ -64,7 +69,19 @@ namespace LegendOfMortalFlagTools
                 "DisableHaremEvents",
                 false,
                 "Block the harem event series without triggering it.");
+            displayCheckpointUpdates = Config.Bind(
+                "CheckpointDisplay",
+                "DisplayCheckpointUpdates",
+                false,
+                "Display SetFlag/AddFlag checkpoint updates on the story screen.");
+            checkpointColor = Config.Bind(
+                "CheckpointDisplay",
+                "CheckpointColor",
+                "#50c8ff",
+                "Rich-text color used for checkpoint update messages.");
             DisableHaremEventsSetting = disableHaremEvents;
+            DisplayCheckpointUpdatesSetting = displayCheckpointUpdates;
+            CheckpointColorSetting = checkpointColor;
 
             harmony = new Harmony("LegendOfMortal.FlagEditor.HaremControl");
             harmony.PatchAll();
@@ -111,6 +128,8 @@ namespace LegendOfMortalFlagTools
                 harmony.UnpatchSelf();
             }
             DisableHaremEventsSetting = null;
+            DisplayCheckpointUpdatesSetting = null;
+            CheckpointColorSetting = null;
         }
 
         private void OnGUI()
@@ -178,6 +197,8 @@ namespace LegendOfMortalFlagTools
             GUILayout.Space(6f);
             DrawHaremControl();
             GUILayout.Space(6f);
+            DrawCheckpointControl();
+            GUILayout.Space(6f);
             DrawBattleControl();
             GUILayout.Space(6f);
 
@@ -186,7 +207,7 @@ namespace LegendOfMortalFlagTools
                 "匹配 " + filteredFlags.Count + " / " + allFlags.Count +
                 "（可输入 ID，如 M10023；也可输入中文备注）");
 
-            resultScroll = GUILayout.BeginScrollView(resultScroll, GUI.skin.box, GUILayout.Height(205f));
+            resultScroll = GUILayout.BeginScrollView(resultScroll, GUI.skin.box, GUILayout.Height(150f));
             int displayCount = Math.Min(filteredFlags.Count, 200);
             for (int index = 0; index < displayCount; index++)
             {
@@ -368,6 +389,38 @@ namespace LegendOfMortalFlagTools
                 disabled
                     ? "当前：已封锁 M70059=1 和 M7005 任务登记；不会启动修罗场系列事件。"
                     : "当前：使用游戏原本的事件判断；解除禁用不会主动触发或登记事件。");
+            GUILayout.EndVertical();
+        }
+
+        private void DrawCheckpointControl()
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label("检查点更新显示");
+
+            GUILayout.BeginHorizontal();
+            bool enabled = displayCheckpointUpdates.Value;
+            bool newEnabled = GUILayout.Toggle(
+                enabled,
+                "在剧情屏幕显示 SetFlag / AddFlag 更新",
+                GUILayout.Width(310f));
+            if (newEnabled != enabled)
+            {
+                displayCheckpointUpdates.Value = newEnabled;
+                statusText = newEnabled
+                    ? "已开启检查点更新显示。"
+                    : "已关闭检查点更新显示。";
+                Logger.LogInfo(statusText);
+            }
+
+            GUILayout.Label("颜色：", GUILayout.Width(45f));
+            checkpointColor.Value = GUILayout.TextField(
+                checkpointColor.Value,
+                GUILayout.Width(90f),
+                GUILayout.Height(24f));
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label(
+                "使用 Flag 开发备注作为中文名称；没有备注时显示 ID。默认关闭，避免大量提示或剧情剧透。");
             GUILayout.EndVertical();
         }
 
@@ -746,6 +799,83 @@ namespace LegendOfMortalFlagTools
                 return !IsHaremEventsDisabled() ||
                        !string.Equals(name, "M7005", StringComparison.Ordinal);
             }
+        }
+
+        [HarmonyPatch(typeof(MissionManagerData), "SetFlag")]
+        private static class DisplaySetFlagCheckpointPatch
+        {
+            private static void Postfix(MissionManagerData __instance, string name)
+            {
+                DisplayCheckpointUpdate(__instance, name);
+            }
+        }
+
+        [HarmonyPatch(typeof(MissionManagerData), "AddFlag")]
+        private static class DisplayAddFlagCheckpointPatch
+        {
+            private static void Postfix(MissionManagerData __instance, string name)
+            {
+                DisplayCheckpointUpdate(__instance, name);
+            }
+        }
+
+        private static void DisplayCheckpointUpdate(MissionManagerData manager, string name)
+        {
+            if (DisplayCheckpointUpdatesSetting == null ||
+                !DisplayCheckpointUpdatesSetting.Value ||
+                manager == null ||
+                string.IsNullOrEmpty(name))
+            {
+                return;
+            }
+
+            try
+            {
+                FlagData flag = manager.GetFlag(name);
+                StoryMainUI storyUi = StoryMainUI.Instance;
+                if (flag == null || storyUi == null)
+                {
+                    return;
+                }
+
+                string displayName = string.IsNullOrWhiteSpace(flag.DevNote)
+                    ? flag.name
+                    : flag.DevNote.Trim();
+                displayName = EscapeCheckpointText(displayName);
+
+                string message =
+                    "<size=23%>[检查点更新] " +
+                    "<color=" + GetCheckpointColor() + ">" +
+                    displayName + "=" + flag.State +
+                    "</color></size>";
+                storyUi.DisplayMessageText(message);
+            }
+            catch
+            {
+            }
+        }
+
+        private static string GetCheckpointColor()
+        {
+            string value = CheckpointColorSetting == null
+                ? string.Empty
+                : (CheckpointColorSetting.Value ?? string.Empty).Trim();
+            if (value.Length > 0 && !value.StartsWith("#", StringComparison.Ordinal))
+            {
+                value = "#" + value;
+            }
+
+            Color parsed;
+            return ColorUtility.TryParseHtmlString(value, out parsed)
+                ? value
+                : "#50c8ff";
+        }
+
+        private static string EscapeCheckpointText(string value)
+        {
+            return (value ?? string.Empty)
+                .Replace("<", "＜")
+                .Replace(">", "＞");
         }
 
         private void UndoLastChange()
