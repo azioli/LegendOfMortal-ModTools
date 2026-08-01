@@ -16,16 +16,13 @@ namespace LegendOfMortalCombatDifficulty
     {
         public const string PluginGuid = "LegendOfMortal.CombatDifficulty";
         public const string PluginName = "Combat Difficulty";
-        public const string PluginVersion = "1.0.0";
-
-        private const float TargetPlayerPowerRatio = 0.95f;
-        private const float MaximumAdaptiveRatio = 1.75f;
+        public const string PluginVersion = "1.1.0";
 
         private static CombatDifficultyPlugin instance;
 
         private ConfigEntry<KeyCode> toggleKey;
         private ConfigEntry<bool> difficultyEnabled;
-        private ConfigEntry<int> adaptiveStrength;
+        private ConfigEntry<int> enhancementStrength;
         private ConfigEntry<bool> smartEnemyActions;
         private ConfigEntry<int> smartActionChance;
         private ConfigEntry<bool> reduceIntentDisplay;
@@ -73,13 +70,13 @@ namespace LegendOfMortalCombatDifficulty
                 "Enabled",
                 false,
                 "Enable enhanced difficulty for normal Combat duels only.");
-            adaptiveStrength = Config.Bind(
+            enhancementStrength = Config.Bind(
                 "Difficulty",
                 "AdaptiveStrengthPercent",
-                70,
+                100,
                 new ConfigDescription(
-                    "How much of the gap toward 95% of player power the enemy closes.",
-                    new AcceptableValueRange<int>(0, 100)));
+                    "Strength applied to every enemy. 100 is the recommended baseline.",
+                    new AcceptableValueRange<int>(0, 300)));
             smartEnemyActions = Config.Bind(
                 "Difficulty",
                 "SmartEnemyActions",
@@ -140,11 +137,25 @@ namespace LegendOfMortalCombatDifficulty
             SetConfigValue(difficultyEnabled, enabled);
 
             GUILayout.Space(6f);
-            GUILayout.Label("动态强化：" + adaptiveStrength.Value + "%");
+            GUILayout.Label("全体强化强度：" + enhancementStrength.Value + "%");
             int newStrength = Mathf.RoundToInt(
-                GUILayout.HorizontalSlider(adaptiveStrength.Value, 0f, 100f));
-            SetConfigValue(adaptiveStrength, newStrength);
-            GUILayout.Label("只补强较弱的敌人；不会削弱原本更强的敌人。", GUI.skin.box);
+                GUILayout.HorizontalSlider(enhancementStrength.Value, 0f, 300f));
+            SetConfigValue(enhancementStrength, newStrength);
+            float previewHealth;
+            float previewOffense;
+            float previewUtility;
+            GetEnhancementScales(
+                enhancementStrength.Value,
+                out previewHealth,
+                out previewOffense,
+                out previewUtility);
+            GUILayout.Label(
+                string.Format(
+                    "所有敌人：生命 ×{0:0.00}，攻击 ×{1:0.00}，气力/轻功 ×{2:0.00}",
+                    previewHealth,
+                    previewOffense,
+                    previewUtility),
+                GUI.skin.box);
 
             GUILayout.Space(6f);
             bool smart = GUILayout.Toggle(smartEnemyActions.Value, "智能出招");
@@ -262,28 +273,16 @@ namespace LegendOfMortalCombatDifficulty
 
             int playerPower = GetRawPower(playerData);
             int enemyBasePower = GetRawPower(enemyData);
-            if (enemyBasePower <= 0)
-            {
-                lastSummary = "敌方基础战力为 0；疑似特殊剧情对战，本场未强化。";
-                enemyCloneScaled = true;
-                return;
-            }
+            float healthScale;
+            float offenseScale;
+            float utilityScale;
+            GetEnhancementScales(
+                enhancementStrength.Value,
+                out healthScale,
+                out offenseScale,
+                out utilityScale);
 
-            float closeGap = adaptiveStrength.Value / 100f;
-            float desiredPower = Mathf.Max(
-                enemyBasePower,
-                enemyBasePower +
-                    Mathf.Max(0f, playerPower * TargetPlayerPowerRatio - enemyBasePower) * closeGap);
-            float adaptiveRatio = Mathf.Clamp(
-                desiredPower / enemyBasePower,
-                1f,
-                MaximumAdaptiveRatio);
-
-            float healthScale = Mathf.Min(1.65f, 1f + (adaptiveRatio - 1f) * 0.9f);
-            float offenseScale = Mathf.Min(1.50f, 1f + (adaptiveRatio - 1f) * 0.7f);
-            float utilityScale = Mathf.Min(1.30f, 1f + (adaptiveRatio - 1f) * 0.45f);
-
-            if (adaptiveRatio > 1.001f)
+            if (enhancementStrength.Value > 0)
             {
                 ScaleEnemyData(enemyData, healthScale, offenseScale, utilityScale);
                 suppressEnemyClone = true;
@@ -351,6 +350,18 @@ namespace LegendOfMortalCombatDifficulty
             stat.Dexterity = ScaleNonNegative(stat.Dexterity, utilityScale);
             stat.MaxStamina = ScalePositive(stat.MaxStamina, utilityScale);
             stat.DefaultStamina = ScaleNonNegative(stat.DefaultStamina, utilityScale);
+        }
+
+        private static void GetEnhancementScales(
+            int strengthPercent,
+            out float healthScale,
+            out float offenseScale,
+            out float utilityScale)
+        {
+            float intensity = Mathf.Clamp(strengthPercent, 0, 300) / 100f;
+            healthScale = 1f + 0.65f * intensity;
+            offenseScale = 1f + 0.50f * intensity;
+            utilityScale = 1f + 0.30f * intensity;
         }
 
         private static int ScalePositive(int value, float multiplier)
