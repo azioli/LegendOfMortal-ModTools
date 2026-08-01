@@ -5,6 +5,7 @@
 - `FlagEditor` v1.4.0
 - `FlagMappingDumper` v1.0.0
 - `DiceMaster` v1.1.0
+- `CombatDifficulty` v1.0.0
 
 本仓库包含自编写插件，以及从当前私用 DiceMaster v3 修正版迁移并维护的模块；不包含游戏文件、存档或运行时导出的当前存档数据。
 
@@ -22,8 +23,10 @@ LegendOfMortal/
    └─ plugins/
       ├─ FlagEditor.dll
       ├─ FlagMappingDumper.dll
-      └─ DiceMaster/
-         └─ DiceMaster_Fix.dll
+      ├─ DiceMaster/
+      │  └─ DiceMaster_Fix.dll
+      └─ CombatDifficulty/
+         └─ CombatDifficulty.dll
 ```
 
 ## FlagEditor
@@ -68,6 +71,19 @@ BepInEx/plugins/flag_mapping_runtime.csv
 - 将原本只写入回想记录的分支与任务检查同步显示到剧情屏幕。
 
 详细说明见 [DiceMaster 使用说明](docs/DiceMaster_使用说明.md)。
+
+## CombatDifficulty
+
+游戏内按 `F6` 打开普通对战难度设置。默认关闭，只作用于 `Mortal.Combat`
+普通对战，不影响 `Mortal.Battle` 大规模战役。
+
+- 关闭简单模式的 `T001` 战斗援助，但不会修改或保存难度 Flag。
+- 较弱的敌人会根据玩家六项战斗属性动态补强，原本较强的敌人不会被削弱。
+- 可选智能出招会结合双方生命、敌方气力和玩家上一回合行动调整权重。
+- 可选减少敌方进攻/防御意图提示。
+- 敌人属性在临时副本上修改，不写入游戏资源或存档。
+
+详细说明见 [CombatDifficulty 使用说明](docs/CombatDifficulty_使用说明.md)。
 
 ## 从源码编译
 
