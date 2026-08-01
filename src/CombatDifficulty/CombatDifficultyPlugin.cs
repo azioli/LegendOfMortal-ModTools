@@ -16,7 +16,7 @@ namespace LegendOfMortalCombatDifficulty
     {
         public const string PluginGuid = "LegendOfMortal.CombatDifficulty";
         public const string PluginName = "Combat Difficulty";
-        public const string PluginVersion = "1.1.0";
+        public const string PluginVersion = "1.1.1";
 
         private static CombatDifficultyPlugin instance;
 
@@ -31,9 +31,10 @@ namespace LegendOfMortalCombatDifficulty
         private Harmony harmony;
         private Rect windowRect = new Rect(40f, 120f, 470f, 405f);
         private bool windowOpen;
-        private bool suppressEnemyClone;
-        private bool enemyCloneScaled;
-        private CombatStat enemyStatClone;
+        private bool enemyDataTemporarilyScaled;
+        private bool enemyRuntimeScaled;
+        private CombatStat activeEnemyData;
+        private EnemyStatSnapshot enemyOriginalStats;
         private CombatActionType lastPlayerAction;
         private string lastSummary = "尚未处理对战。设置中的数值强化从下一场普通对战生效。";
 
@@ -217,7 +218,7 @@ namespace LegendOfMortalCombatDifficulty
                 harmony.UnpatchSelf();
             }
 
-            ReleaseEnemyClone();
+            ReleaseEnemyState();
             if (ReferenceEquals(instance, this))
             {
                 instance = null;
@@ -228,7 +229,7 @@ namespace LegendOfMortalCombatDifficulty
             CombatActionController actionController,
             ref CombatStat stat)
         {
-            if (!DifficultyEnabled || suppressEnemyClone || stat == null)
+            if (!DifficultyEnabled || stat == null)
             {
                 return;
             }
@@ -239,18 +240,49 @@ namespace LegendOfMortalCombatDifficulty
                 return;
             }
 
-            ReleaseEnemyClone();
-            enemyStatClone = UnityEngine.Object.Instantiate(stat);
-            enemyStatClone.name = stat.name + " (CombatDifficulty)";
-            enemyStatClone.hideFlags = HideFlags.DontSave;
-            enemyCloneScaled = false;
+            ReleaseEnemyState();
+            activeEnemyData = stat;
+            enemyOriginalStats = new EnemyStatSnapshot(stat);
+            enemyRuntimeScaled = false;
             lastPlayerAction = (CombatActionType)0;
-            stat = enemyStatClone;
+
+            if (enhancementStrength.Value <= 0)
+            {
+                return;
+            }
+
+            float healthScale;
+            float offenseScale;
+            float utilityScale;
+            GetEnhancementScales(
+                enhancementStrength.Value,
+                out healthScale,
+                out offenseScale,
+                out utilityScale);
+            ScaleEnemyData(stat, healthScale, offenseScale, utilityScale);
+            enemyDataTemporarilyScaled = true;
+        }
+
+        internal void FinishEnemyStatSetup(CombatActionController actionController)
+        {
+            if (!enemyDataTemporarilyScaled || activeEnemyData == null)
+            {
+                return;
+            }
+
+            CombatManager manager = CombatManager.Instance;
+            if (manager == null || manager.EnemyAction != actionController)
+            {
+                return;
+            }
+
+            enemyOriginalStats.RestoreBaseValues(activeEnemyData);
+            enemyDataTemporarilyScaled = false;
         }
 
         internal void ApplyAdaptiveDifficulty(CombatManager manager)
         {
-            if (!DifficultyEnabled || enemyStatClone == null || enemyCloneScaled || manager == null)
+            if (!DifficultyEnabled || activeEnemyData == null || enemyRuntimeScaled || manager == null)
             {
                 return;
             }
@@ -265,14 +297,14 @@ namespace LegendOfMortalCombatDifficulty
 
             CombatStat playerData = player.Stat.Data;
             CombatStat enemyData = enemy.Stat.Data;
-            if (playerData == null || enemyData == null || enemyData != enemyStatClone)
+            if (playerData == null || enemyData == null || enemyData != activeEnemyData)
             {
-                lastSummary = "敌方属性不是本模块创建的临时副本；为避免冲突，本场未强化。";
+                lastSummary = "敌方属性初始化状态不匹配；为避免冲突，本场未强化。";
                 return;
             }
 
             int playerPower = GetRawPower(playerData);
-            int enemyBasePower = GetRawPower(enemyData);
+            int enemyBasePower = enemyOriginalStats.BasePower;
             float healthScale;
             float offenseScale;
             float utilityScale;
@@ -284,21 +316,16 @@ namespace LegendOfMortalCombatDifficulty
 
             if (enhancementStrength.Value > 0)
             {
-                ScaleEnemyData(enemyData, healthScale, offenseScale, utilityScale);
-                suppressEnemyClone = true;
-                try
-                {
-                    enemy.SetStat(enemyData);
-                    enemy.Stat.ResetData();
-                }
-                finally
-                {
-                    suppressEnemyClone = false;
-                }
+                enemyData.CurrentHealth = ScalePositive(
+                    enemyOriginalStats.DefaultHealth,
+                    healthScale);
+                enemyData.CurrentStamina = ScaleNonNegative(
+                    enemyOriginalStats.DefaultStamina,
+                    utilityScale);
             }
 
-            enemyCloneScaled = true;
-            int enemyFinalPower = GetRawPower(enemyData);
+            enemyRuntimeScaled = true;
+            int enemyFinalPower = GetRawPower(enemy.Stat);
             string sceneKey = PlayerStatManagerData.Instance != null
                 ? PlayerStatManagerData.Instance.CurrentSceneKey
                 : "unknown";
@@ -322,6 +349,33 @@ namespace LegendOfMortalCombatDifficulty
                 stat.Fist +
                 stat.MartialWeapon +
                 stat.Sword;
+            if (total <= 0L)
+            {
+                return 0;
+            }
+
+            return total >= int.MaxValue ? int.MaxValue : (int)total;
+        }
+
+        private static int GetRawPower(CombatStatController stat)
+        {
+            if (stat == null ||
+                stat.Strength == null ||
+                stat.Stamina == null ||
+                stat.Dexterity == null ||
+                stat.Fist == null ||
+                stat.MartialWeapon == null ||
+                stat.Sword == null)
+            {
+                return 0;
+            }
+
+            long total = (long)stat.Strength.FinalValue +
+                stat.Stamina.FinalValue +
+                stat.Dexterity.FinalValue +
+                stat.Fist.FinalValue +
+                stat.MartialWeapon.FinalValue +
+                stat.Sword.FinalValue;
             if (total <= 0L)
             {
                 return 0;
@@ -523,11 +577,11 @@ namespace LegendOfMortalCombatDifficulty
                 // flag is active. Recompute from the same six attributes so enhanced
                 // difficulty does not retain that additional intent hint.
                 float playerRate = Mathf.Clamp(
-                    GetRawPower(manager.PlayerAction.Stat.Data),
+                    GetRawPower(manager.PlayerAction.Stat),
                     0,
                     600) / 600f;
                 float enemyRate = Mathf.Clamp(
-                    GetRawPower(manager.EnemyAction.Stat.Data),
+                    GetRawPower(manager.EnemyAction.Stat),
                     0,
                     600) / 600f;
                 normalizedChance = Mathf.Max(
@@ -544,16 +598,17 @@ namespace LegendOfMortalCombatDifficulty
             return Mathf.Clamp01(normalizedChance * intentDisplayPercent.Value / 100f);
         }
 
-        internal void ReleaseEnemyClone()
+        internal void ReleaseEnemyState()
         {
-            if (enemyStatClone != null)
+            if (enemyDataTemporarilyScaled && activeEnemyData != null)
             {
-                UnityEngine.Object.Destroy(enemyStatClone);
+                enemyOriginalStats.RestoreBaseValues(activeEnemyData);
             }
 
-            enemyStatClone = null;
-            enemyCloneScaled = false;
-            suppressEnemyClone = false;
+            activeEnemyData = null;
+            enemyOriginalStats = default(EnemyStatSnapshot);
+            enemyDataTemporarilyScaled = false;
+            enemyRuntimeScaled = false;
             lastPlayerAction = (CombatActionType)0;
         }
 
@@ -622,6 +677,57 @@ namespace LegendOfMortalCombatDifficulty
             }
         }
 
+        private struct EnemyStatSnapshot
+        {
+            public readonly int MaxHealth;
+            public readonly int DefaultHealth;
+            public readonly int Strength;
+            public readonly int Talking;
+            public readonly int Sword;
+            public readonly int Fist;
+            public readonly int MartialWeapon;
+            public readonly int Internal;
+            public readonly int Stamina;
+            public readonly int Dexterity;
+            public readonly int MaxStamina;
+            public readonly int DefaultStamina;
+            public readonly int BasePower;
+
+            public EnemyStatSnapshot(CombatStat stat)
+            {
+                MaxHealth = stat.MaxHealth;
+                DefaultHealth = stat.DefaultHealth;
+                Strength = stat.Strength;
+                Talking = stat.Talking;
+                Sword = stat.Sword;
+                Fist = stat.Fist;
+                MartialWeapon = stat.MartialWeapon;
+                Internal = stat.Internal;
+                Stamina = stat.Stamina;
+                Dexterity = stat.Dexterity;
+                MaxStamina = stat.MaxStamina;
+                DefaultStamina = stat.DefaultStamina;
+                BasePower = GetRawPower(stat);
+            }
+
+            public void RestoreBaseValues(CombatStat stat)
+            {
+                stat.MaxHealth = MaxHealth;
+                stat.DefaultHealth = DefaultHealth;
+                stat.Strength = Strength;
+                stat.Talking = Talking;
+                stat.Sword = Sword;
+                stat.Fist = Fist;
+                stat.MartialWeapon = MartialWeapon;
+                stat.Internal = Internal;
+                stat.Stamina = Stamina;
+                stat.Dexterity = Dexterity;
+                stat.MaxStamina = MaxStamina;
+                stat.DefaultStamina = DefaultStamina;
+            }
+
+        }
+
         private static IEnumerator EmptyEnumerator()
         {
             yield break;
@@ -637,6 +743,14 @@ namespace LegendOfMortalCombatDifficulty
                 if (instance != null)
                 {
                     instance.PrepareEnemyStat(__instance, ref __0);
+                }
+            }
+
+            private static void Postfix(CombatActionController __instance)
+            {
+                if (instance != null)
+                {
+                    instance.FinishEnemyStatSetup(__instance);
                 }
             }
         }
@@ -715,7 +829,7 @@ namespace LegendOfMortalCombatDifficulty
             {
                 if (instance != null)
                 {
-                    instance.ReleaseEnemyClone();
+                    instance.ReleaseEnemyState();
                 }
             }
         }
