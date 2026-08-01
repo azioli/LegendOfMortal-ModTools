@@ -2,7 +2,7 @@
 
 《活侠传》BepInEx 辅助工具集。目前包含：
 
-- `FlagEditor` v1.3.1
+- `FlagEditor` v1.4.0
 - `FlagMappingDumper` v1.0.0
 
 本仓库只包含自编写的插件源码与成品，不包含游戏文件、第三方 Mod、存档或运行时导出的当前存档数据。
@@ -33,9 +33,12 @@ LegendOfMortal/
 - 枚举并修改完整 `PlayerTalent` 人物技能表。
 - 四师兄“售卖全部物品”开关及商店重建。
 - 持久化禁用修罗场系列事件。
+- 可选地在剧情屏幕显示 `SetFlag` / `AddFlag` 检查点更新及最终数值。
 - `Battle` 大规模战役直接以友军胜利进入原版结算。
 
 四师兄商店控制需要原多功能 Mod 的 `ScriptTrainer.dll`；其余功能不要求仓库分发该第三方 DLL。
+
+检查点显示功能参考了 [MortalControlMyDestiny](https://github.com/YaN9Yu96/MortalControlMyDestiny) 的使用体验，并在本插件中独立实现。若两边同时开启 Flag 更新显示，同一次更新会出现两条提示。
 
 详细说明见 [FlagEditor 使用说明](docs/FlagEditor_使用说明.md)。
 

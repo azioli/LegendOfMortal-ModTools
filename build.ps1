@@ -18,6 +18,7 @@ $requiredFiles = @(
     (Join-Path $bepInExCoreDir "BepInEx.Unity.Mono.dll"),
     (Join-Path $managedDir "Mortal.Battle.dll"),
     (Join-Path $managedDir "Mortal.Core.dll"),
+    (Join-Path $managedDir "Mortal.Story.dll"),
     (Join-Path $managedDir "UnityEngine.dll"),
     (Join-Path $managedDir "UnityEngine.CoreModule.dll"),
     (Join-Path $managedDir "UnityEngine.InputLegacyModule.dll"),
@@ -50,7 +51,8 @@ $flagEditorArguments = @(
     "/optimize+",
     "/out:$outputDir\FlagEditor.dll",
     "/reference:$bepInExCoreDir\0Harmony.dll",
-    "/reference:$managedDir\Mortal.Battle.dll"
+    "/reference:$managedDir\Mortal.Battle.dll",
+    "/reference:$managedDir\Mortal.Story.dll"
 ) + $commonReferences + @(
     (Join-Path $PSScriptRoot "src\FlagEditor.cs")
 )
