@@ -28,6 +28,7 @@ $requiredFiles = @(
     (Join-Path $bepInExCoreDir "BepInEx.Core.dll"),
     (Join-Path $bepInExCoreDir "BepInEx.Unity.Mono.dll"),
     (Join-Path $managedDir "Mortal.Battle.dll"),
+    (Join-Path $managedDir "Mortal.Combat.dll"),
     (Join-Path $managedDir "Mortal.Core.dll"),
     (Join-Path $managedDir "Mortal.Free.dll"),
     (Join-Path $managedDir "Mortal.Story.dll"),
@@ -52,6 +53,8 @@ foreach ($path in $requiredFiles) {
 New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
 $diceMasterOutputDir = Join-Path $outputDir "DiceMaster"
 New-Item -ItemType Directory -Force -Path $diceMasterOutputDir | Out-Null
+$combatDifficultyOutputDir = Join-Path $outputDir "CombatDifficulty"
+New-Item -ItemType Directory -Force -Path $combatDifficultyOutputDir | Out-Null
 
 $commonReferences = @(
     "/reference:$bepInExCoreDir\BepInEx.Core.dll",
@@ -123,7 +126,29 @@ if ($LASTEXITCODE -ne 0) {
     throw "DiceMaster build failed with exit code: $LASTEXITCODE"
 }
 
+$combatDifficultySources = Get-ChildItem `
+    -LiteralPath (Join-Path $PSScriptRoot "src\CombatDifficulty") `
+    -Recurse `
+    -Filter "*.cs" |
+    Select-Object -ExpandProperty FullName
+
+$combatDifficultyArguments = @(
+    "/nologo",
+    "/target:library",
+    "/langversion:7.3",
+    "/optimize+",
+    "/out:$combatDifficultyOutputDir\CombatDifficulty.dll",
+    "/reference:$bepInExCoreDir\0Harmony.dll",
+    "/reference:$managedDir\Mortal.Combat.dll"
+) + $commonReferences + $combatDifficultySources
+
+& $compiler $combatDifficultyArguments
+if ($LASTEXITCODE -ne 0) {
+    throw "CombatDifficulty build failed with exit code: $LASTEXITCODE"
+}
+
 Write-Host "Build completed:"
 Write-Host "  $outputDir\FlagEditor.dll"
 Write-Host "  $outputDir\FlagMappingDumper.dll"
 Write-Host "  $diceMasterOutputDir\DiceMaster_Fix.dll"
+Write-Host "  $combatDifficultyOutputDir\CombatDifficulty.dll"
