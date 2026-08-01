@@ -1,0 +1,80 @@
+# DiceMaster 使用说明
+
+当前版本：`1.1.0`
+
+本模块以当前实际安装的 `骰子大师 v3 修正版（显示选项结果）` 为功能基线，保留原来的独立窗口、配置名称和控骰输入框，并新增剧情屏幕即时显示条件。
+
+## 打开窗口
+
+- 默认按 `Tab` 打开或关闭。
+- v3 的行为是启动游戏时窗口处于打开状态。
+- 可在 `BepInEx/config/DiceMaster.cfg` 修改 `LogMenuToggleKey`。
+
+窗口保留四个分页：
+
+- `OPTIONS`：显示当前剧本中各选项产生的结果。
+- `SWITCH`：显示剧情判定点、判定条件和当前值；绿色表示满足，红色表示不满足。
+- `EVENTS`：显示随机养成事件的概率、条件和结果，并可指定下一次事件。
+- `MISSIONS`：显示当前时间点各设施可能触发的剧情，并可无视条件指定下一次剧情事件。
+
+## 控制骰子
+
+- Roll 点界面右下角会出现输入框。
+- 输入 `0` 表示不控制骰点。
+- 原 Mod 建议输入 `1` 到 `99`。
+- “逆天”按钮可重新掷骰。
+
+如果多功能 Mod 中其他插件也修改骰子，可在配置中设置：
+
+```ini
+EnableDiceController = false
+```
+
+修改这个配置后需要重启游戏，因为骰子补丁在插件启动时决定是否加载。
+
+## 条件与检查点显示
+
+原 v3 会把剧情分支、剧情检查点和任务检查结果写入回想/对话历史。
+
+本版本新增：
+
+```ini
+DisplayConditionOnScreen = true
+```
+
+开启后，同一份条件内容还会即时显示在剧情屏幕，包括好感、性情、技能、Flag、心上人及其他由游戏条件系统提供的判断。这个设置也可以在 `Tab` 窗口顶部动态切换，不需要重启游戏。
+
+这与 `FlagEditor` 的“检查点更新显示”不同：
+
+- DiceMaster 显示的是剧情正在检查哪些条件，以及当前是否满足。
+- FlagEditor 显示的是 `SetFlag` / `AddFlag` 后 Flag 变成了什么值。
+
+## 设施与事件
+
+- 鼠标停在门派设施上时，会提示该设施是否存在当前可触发事件。
+- `EVENTS` 中的“设置事件”会提高目标养成事件下一次被选中的概率。
+- `MISSIONS` 中的“设置事件”会把目标任务加入活动任务并让下一次检查通过。
+
+这些功能会改变事件触发流程，使用前建议备份存档。
+
+## 配置项
+
+配置文件：`BepInEx/config/DiceMaster.cfg`
+
+- `EnableDiceController`：启用控骰与重新掷骰。
+- `EnableOptionInfo`：启用选项、分支、事件和任务解析。
+- `DisplayConditionOnScreen`：将分支与任务检查即时显示到剧情屏幕。
+- `LogMenuToggleKey`：DiceMaster 窗口按键，默认 `Tab`。
+- `SpeedUpKey`：保留原 v3 配置项以兼容旧配置。
+
+## 安装提醒
+
+同一时间只能保留一个 `DiceMaster` 插件 DLL。安装本版本时应使用：
+
+```text
+BepInEx/plugins/DiceMaster/DiceMaster_Fix.dll
+```
+
+不要同时保留其他名字的旧版 `DiceMaster.dll`，否则相同 Harmony 补丁可能执行两次。
+
+功能说明基线参考：[骰子大师 v3 修正版说明](https://forum.gamer.com.tw/Co.php?bsn=73317&sn=5806)。

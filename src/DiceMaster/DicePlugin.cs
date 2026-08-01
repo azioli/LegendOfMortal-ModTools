@@ -1,0 +1,359 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using BepInEx;
+using BepInEx.Logging;
+using BepInEx.Unity.Mono;
+using DiceMaster.Config;
+using HarmonyLib;
+using Mortal.Core;
+using Mortal.Story;
+using UnityEngine;
+
+namespace DiceMaster
+{
+	[BepInPlugin("DiceMaster", "DiceMaster", "1.1.0")]
+	public class DicePlugin : BaseUnityPlugin
+	{
+		public static class Constants
+		{
+			public const string BundleRes = "Assets.mortaldice";
+
+			public const string AssetName = "DiceInputField";
+		}
+
+		public GameObject DictInputPrefab;
+
+		private static ManualLogSource _logger;
+
+		private static Harmony _harmony;
+
+		private List<(string Key, string Description)> optionEntries = new List<(string, string)>();
+
+		private List<(string Key, string Description)> switchEntries = new List<(string, string)>();
+
+		private List<(PositionEventData EventData, string Key, string Description)> eventEntries = new List<(PositionEventData, string, string)>();
+
+		private List<(MissionCheckData MissionData, string Key, string Description)> missionEntries = new List<(MissionCheckData, string, string)>();
+
+		private Vector2 logScrollPosition;
+
+		private Rect logWindowRect = new Rect(20f, 20f, 750f, 750f);
+
+		private bool showLogWindow = true;
+
+		private float baseFontSize = 14f;
+
+		private float scaleFactor = 1f;
+
+		private GUIStyle headerStyle;
+
+		private GUIStyle logEntryStyle;
+
+		private GUIStyle descriptionStyle;
+
+		private GUIStyle buttonStyle;
+
+		private GUIStyle darkBackgroundStyle;
+
+		private GUIStyle lightBackgroundStyle;
+
+		private bool isInitialized;
+
+		private string currentTab = "OPTIONS";
+
+		private string[] tabs = new string[4] { "OPTIONS", "SWITCH", "EVENTS", "MISSIONS" };
+
+		private Vector2Int lastScreenSize;
+
+		public static DicePlugin Instance { get; private set; }
+
+		private void Awake()
+		{
+			Instance = this;
+			_logger = Logger;
+			ConfigManager.Init();
+			try
+			{
+				if (ConfigManager.EnableDiceController.Value)
+				{
+					_harmony.PatchAll(typeof(DicePatch));
+				}
+				_harmony.PatchAll(typeof(DebugPatch));
+				if (ConfigManager.EnableOptionInfo.Value)
+				{
+					_harmony.PatchAll(typeof(OptionInfoPatch));
+				}
+			}
+			catch
+			{
+				LogError("Failed to patch");
+			}
+			if (AssetBundleHelper.LoadAsset<GameObject>("DiceInputField", "Assets.mortaldice", out var asset))
+			{
+				DictInputPrefab = asset;
+			}
+			else
+			{
+				LogError("Failed to load asset");
+			}
+			float num = Screen.width;
+			float num2 = Screen.height;
+			scaleFactor = Mathf.Min(num / 1920f, num2 / 1080f);
+			logWindowRect = new Rect(20f * scaleFactor, 20f * scaleFactor, 750f * scaleFactor, 750f * scaleFactor);
+		}
+
+		private void SetGUI()
+		{
+			headerStyle = new GUIStyle(GUI.skin.label)
+			{
+				fontSize = (int)(baseFontSize * scaleFactor),
+				fontStyle = FontStyle.Bold,
+				alignment = TextAnchor.MiddleCenter,
+				richText = true
+			};
+			logEntryStyle = new GUIStyle(GUI.skin.label)
+			{
+				fontSize = (int)(16f * scaleFactor),
+				richText = true
+			};
+			descriptionStyle = new GUIStyle(GUI.skin.label)
+			{
+				fontSize = (int)(baseFontSize * scaleFactor),
+				richText = true,
+				wordWrap = true
+			};
+			buttonStyle = new GUIStyle(GUI.skin.button)
+			{
+				fontSize = (int)(baseFontSize * scaleFactor),
+				fixedWidth = logWindowRect.width * 0.2f
+			};
+			darkBackgroundStyle = new GUIStyle(GUI.skin.box)
+			{
+				normal =
+				{
+					background = MakeTex(600, 400, new Color(0.1f, 0.1f, 0.1f, 1f))
+				}
+			};
+			lightBackgroundStyle = new GUIStyle(GUI.skin.box)
+			{
+				normal =
+				{
+					background = MakeTex(600, 400, new Color(0.2f, 0.2f, 0.2f, 1f))
+				}
+			};
+		}
+
+		private void Update()
+		{
+			if (Screen.width != lastScreenSize.x || Screen.height != lastScreenSize.y)
+			{
+				lastScreenSize.x = Screen.width;
+				lastScreenSize.y = Screen.height;
+				OnScreenSizeChanged(lastScreenSize.x, lastScreenSize.y);
+			}
+			if (Input.GetKeyDown(ConfigManager.LogMenuToggleKey.Value))
+			{
+				showLogWindow = !showLogWindow;
+			}
+		}
+
+		private void OnDestroy()
+		{
+			Harmony harmony = _harmony;
+			if (harmony != null)
+			{
+				harmony.UnpatchSelf();
+			}
+		}
+
+		private void OnGUI()
+		{
+			if (!isInitialized)
+			{
+				SetGUI();
+				isInitialized = true;
+			}
+			if (GUI.skin != null)
+			{
+				GUI.skin.label.fontSize = (int)(baseFontSize * scaleFactor);
+			}
+			if (showLogWindow)
+			{
+				logWindowRect = GUILayout.Window(1, logWindowRect, DrawLogWindow, "Dice Log Output");
+			}
+		}
+
+		public void AddOptionEntry(string key, string description = "")
+		{
+			key = RichText.Golden(key);
+			optionEntries.Add((key, description));
+		}
+
+		public void AddSwitchEntry(string key, string description)
+		{
+			key = RichText.Golden(key);
+			switchEntries.Add((key, description));
+		}
+
+		public void AddEventEntry(PositionEventData eventData, string key, string description)
+		{
+			eventEntries.Add((eventData, key, description));
+		}
+
+		public void AddMissionEntry(MissionCheckData missionData, string key, string description)
+		{
+			missionEntries.Add((missionData, key, description));
+		}
+
+		private void DrawLogWindow(int windowID)
+		{
+			bool displayOnScreen = ConfigManager.DisplayConditionOnScreen.Value;
+			bool newDisplayOnScreen = GUILayout.Toggle(
+				displayOnScreen,
+				"剧情屏幕显示分支与任务检查");
+			if (newDisplayOnScreen != displayOnScreen)
+			{
+				ConfigManager.DisplayConditionOnScreen.Value = newDisplayOnScreen;
+			}
+
+			GUILayout.BeginHorizontal();
+			string[] array = tabs;
+			foreach (string text in array)
+			{
+				if (GUILayout.Toggle(currentTab == text, text))
+				{
+					currentTab = text;
+				}
+			}
+			GUILayout.EndHorizontal();
+			logScrollPosition = GUILayout.BeginScrollView(logScrollPosition);
+			switch (currentTab)
+			{
+			case "MISSIONS":
+				DrawMissionEntries(missionEntries);
+				break;
+			case "EVENTS":
+				DrawEventEntries(eventEntries);
+				break;
+			case "SWITCH":
+				DrawEntries(switchEntries);
+				break;
+			case "OPTIONS":
+				DrawEntries(optionEntries);
+				break;
+			}
+			GUILayout.EndScrollView();
+			GUI.DragWindow();
+		}
+
+		private void DrawEntries(IEnumerable<(string Key, string Description)> entries)
+		{
+			bool flag = true;
+			foreach (var entry in entries)
+			{
+				string item = entry.Key;
+				string item2 = entry.Description;
+				GUIStyle style = (flag ? darkBackgroundStyle : lightBackgroundStyle);
+				flag = !flag;
+				GUILayout.BeginVertical(style);
+				GUILayout.Label(item, logEntryStyle);
+				GUILayout.Label(item2, descriptionStyle);
+				GUILayout.EndVertical();
+			}
+		}
+
+		private void DrawEventEntries(IEnumerable<(PositionEventData EventData, string Key, string Description)> entries)
+		{
+			bool flag = true;
+			foreach (var entry in entries)
+			{
+				PositionEventData item = entry.EventData;
+				string item2 = entry.Key;
+				string item3 = entry.Description;
+				GUIStyle style = (flag ? darkBackgroundStyle : lightBackgroundStyle);
+				flag = !flag;
+				GUILayout.BeginVertical(style);
+				GUILayout.Label(item2, logEntryStyle);
+				GUILayout.Label(item3, descriptionStyle);
+				if (GUILayout.Button("设置事件", buttonStyle))
+				{
+					OptionInfoPatch.TargetEvent = item;
+				}
+				GUILayout.EndVertical();
+			}
+		}
+
+		private void DrawMissionEntries(IEnumerable<(MissionCheckData MissionData, string Key, string Description)> entries)
+		{
+			bool flag = true;
+			foreach (var entry in entries)
+			{
+				MissionCheckData item = entry.MissionData;
+				string item2 = entry.Key;
+				string item3 = entry.Description;
+				GUIStyle style = (flag ? darkBackgroundStyle : lightBackgroundStyle);
+				flag = !flag;
+				GUILayout.BeginVertical(style);
+				GUILayout.Label(item2, logEntryStyle);
+				GUILayout.Label(item3, descriptionStyle);
+				if (GUILayout.Button("设置事件", buttonStyle))
+				{
+					OptionInfoPatch.TargetMission = item;
+					MissionManagerData.Instance.ActiveSubMissions.Add(item2, item);
+				}
+				GUILayout.EndVertical();
+			}
+		}
+
+		private Texture2D MakeTex(int width, int height, Color col)
+		{
+			Color[] array = new Color[width * height];
+			for (int i = 0; i < array.Length; i++)
+			{
+				array[i] = col;
+			}
+			Texture2D texture2D = new Texture2D(width, height);
+			texture2D.SetPixels(array);
+			texture2D.Apply();
+			return texture2D;
+		}
+
+		public void ClearLogEntries()
+		{
+			optionEntries.Clear();
+			switchEntries.Clear();
+			eventEntries.Clear();
+			missionEntries.Clear();
+		}
+
+		public static void LogInfo(object o)
+		{
+			if (_logger != null)
+			{
+				_logger.LogInfo("[" + DateTime.Now.ToString(DateTimeFormatInfo.InvariantInfo) + "] " + o);
+			}
+		}
+
+		public static void LogError(object o)
+		{
+			if (_logger != null)
+			{
+				_logger.LogError("[" + DateTime.Now.ToString(DateTimeFormatInfo.InvariantInfo) + "] " + o);
+			}
+		}
+
+		static DicePlugin()
+		{
+			_harmony = new Harmony("DiceMaster");
+		}
+
+		private void OnScreenSizeChanged(float width, float height)
+		{
+			float num = Screen.width;
+			float num2 = Screen.height;
+			scaleFactor = Mathf.Min(num / 1920f, num2 / 1080f);
+			logWindowRect = new Rect(20f * scaleFactor, 20f * scaleFactor, 750f * scaleFactor, 750f * scaleFactor);
+		}
+	}
+}

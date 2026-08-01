@@ -10,6 +10,7 @@ BepInEx/LogOutput.log
 # Local build and backup files
 bin/
 obj/
+.tools/
 *.bak
 *.bak.*
 *.pdb
