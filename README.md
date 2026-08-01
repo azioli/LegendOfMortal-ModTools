@@ -4,8 +4,9 @@
 
 - `FlagEditor` v1.4.0
 - `FlagMappingDumper` v1.0.0
+- `DiceMaster` v1.1.0
 
-本仓库只包含自编写的插件源码与成品，不包含游戏文件、第三方 Mod、存档或运行时导出的当前存档数据。
+本仓库包含自编写插件，以及从当前私用 DiceMaster v3 修正版迁移并维护的模块；不包含游戏文件、存档或运行时导出的当前存档数据。
 
 ## 安装
 
@@ -20,7 +21,9 @@ LegendOfMortal/
 └─ BepInEx/
    └─ plugins/
       ├─ FlagEditor.dll
-      └─ FlagMappingDumper.dll
+      ├─ FlagMappingDumper.dll
+      └─ DiceMaster/
+         └─ DiceMaster_Fix.dll
 ```
 
 ## FlagEditor
@@ -54,6 +57,18 @@ BepInEx/plugins/flag_mapping_runtime.csv
 
 详细说明见 [Flag Mapping 使用说明](docs/FlagMapping_使用说明.md)。
 
+## DiceMaster
+
+保留骰子大师 v3 修正版的独立 `Tab` 窗口与完整功能：
+
+- 控制骰点及重新掷骰。
+- `OPTIONS`、`SWITCH`、`EVENTS`、`MISSIONS` 四个分页。
+- 选项结果、分支条件、随机事件和设施剧情解析。
+- 指定下一次养成事件或剧情任务。
+- 将原本只写入回想记录的分支与任务检查同步显示到剧情屏幕。
+
+详细说明见 [DiceMaster 使用说明](docs/DiceMaster_使用说明.md)。
+
 ## 从源码编译
 
 需要：
@@ -66,10 +81,11 @@ BepInEx/plugins/flag_mapping_runtime.csv
 在 PowerShell 中执行：
 
 ```powershell
+.\setup-build-tools.ps1
 .\build.ps1 -GameDir "D:\Games\Steam\steamapps\common\LegendOfMortal"
 ```
 
-脚本只引用本机游戏与 BepInEx 程序集，输出到 `BepInEx/plugins`。游戏及 BepInEx DLL 不会复制进仓库。
+首次运行 `setup-build-tools.ps1` 会从 NuGet 官方源下载固定版本的 Roslyn 编译器并校验 SHA-256。编译脚本只引用本机游戏与 BepInEx 程序集，输出到 `BepInEx/plugins`。游戏及 BepInEx DLL 不会复制进仓库。
 
 ## 使用提醒
 

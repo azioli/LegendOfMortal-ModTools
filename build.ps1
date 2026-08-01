@@ -1,6 +1,8 @@
 param(
     [Parameter(Mandatory = $true)]
-    [string]$GameDir
+    [string]$GameDir,
+
+    [string]$CompilerPath
 )
 
 $ErrorActionPreference = "Stop"
@@ -9,7 +11,16 @@ $resolvedGameDir = (Resolve-Path -LiteralPath $GameDir).Path
 $managedDir = Join-Path $resolvedGameDir "Mortal_Data\Managed"
 $bepInExCoreDir = Join-Path $resolvedGameDir "BepInEx\core"
 $outputDir = Join-Path $PSScriptRoot "BepInEx\plugins"
-$compiler = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$localRoslynCompiler = Join-Path `
+    $PSScriptRoot `
+    ".tools\roslyn-4.12.0\tasks\net472\csc.exe"
+$compiler = if ($CompilerPath) {
+    (Resolve-Path -LiteralPath $CompilerPath).Path
+} elseif (Test-Path -LiteralPath $localRoslynCompiler) {
+    $localRoslynCompiler
+} else {
+    throw "Roslyn compiler is required. Run .\setup-build-tools.ps1 or pass -CompilerPath."
+}
 
 $requiredFiles = @(
     $compiler,
@@ -18,11 +29,17 @@ $requiredFiles = @(
     (Join-Path $bepInExCoreDir "BepInEx.Unity.Mono.dll"),
     (Join-Path $managedDir "Mortal.Battle.dll"),
     (Join-Path $managedDir "Mortal.Core.dll"),
+    (Join-Path $managedDir "Mortal.Free.dll"),
     (Join-Path $managedDir "Mortal.Story.dll"),
+    (Join-Path $managedDir "Fungus.dll"),
+    (Join-Path $managedDir "OBB.Framework.dll"),
     (Join-Path $managedDir "UnityEngine.dll"),
+    (Join-Path $managedDir "UnityEngine.AssetBundleModule.dll"),
     (Join-Path $managedDir "UnityEngine.CoreModule.dll"),
     (Join-Path $managedDir "UnityEngine.InputLegacyModule.dll"),
     (Join-Path $managedDir "UnityEngine.IMGUIModule.dll"),
+    (Join-Path $managedDir "UnityEngine.TextRenderingModule.dll"),
+    (Join-Path $managedDir "UnityEngine.UI.dll"),
     (Join-Path $managedDir "netstandard.dll")
 )
 
@@ -33,6 +50,8 @@ foreach ($path in $requiredFiles) {
 }
 
 New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
+$diceMasterOutputDir = Join-Path $outputDir "DiceMaster"
+New-Item -ItemType Directory -Force -Path $diceMasterOutputDir | Out-Null
 
 $commonReferences = @(
     "/reference:$bepInExCoreDir\BepInEx.Core.dll",
@@ -76,6 +95,35 @@ if ($LASTEXITCODE -ne 0) {
     throw "FlagMappingDumper build failed with exit code: $LASTEXITCODE"
 }
 
+$diceMasterSources = Get-ChildItem `
+    -LiteralPath (Join-Path $PSScriptRoot "src\DiceMaster") `
+    -Recurse `
+    -Filter "*.cs" |
+    Select-Object -ExpandProperty FullName
+
+$diceMasterArguments = @(
+    "/nologo",
+    "/target:library",
+    "/langversion:7.3",
+    "/optimize+",
+    "/out:$diceMasterOutputDir\DiceMaster_Fix.dll",
+    "/resource:$PSScriptRoot\assets\DiceMaster\Assets.mortaldice,DiceMaster.Assets.mortaldice",
+    "/reference:$bepInExCoreDir\0Harmony.dll",
+    "/reference:$managedDir\Mortal.Free.dll",
+    "/reference:$managedDir\Mortal.Story.dll",
+    "/reference:$managedDir\Fungus.dll",
+    "/reference:$managedDir\OBB.Framework.dll",
+    "/reference:$managedDir\UnityEngine.AssetBundleModule.dll",
+    "/reference:$managedDir\UnityEngine.TextRenderingModule.dll",
+    "/reference:$managedDir\UnityEngine.UI.dll"
+) + $commonReferences + $diceMasterSources
+
+& $compiler $diceMasterArguments
+if ($LASTEXITCODE -ne 0) {
+    throw "DiceMaster build failed with exit code: $LASTEXITCODE"
+}
+
 Write-Host "Build completed:"
 Write-Host "  $outputDir\FlagEditor.dll"
 Write-Host "  $outputDir\FlagMappingDumper.dll"
+Write-Host "  $diceMasterOutputDir\DiceMaster_Fix.dll"
