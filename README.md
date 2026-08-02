@@ -5,7 +5,7 @@
 - `FlagEditor` v1.5.0
 - `FlagMappingDumper` v1.0.0
 - `DiceMaster` v1.3.0
-- `CombatDifficulty` v1.4.2
+- `CombatDifficulty` v1.4.3
 - `MortalCheat` v2.1.0
 - `LOM Save Slot Expander` v1.2.0
 - `Quick Save Load` v1.0.0

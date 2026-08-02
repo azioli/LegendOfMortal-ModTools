@@ -16,7 +16,7 @@ namespace LegendOfMortalCombatDifficulty
     {
         public const string PluginGuid = "LegendOfMortal.CombatDifficulty";
         public const string PluginName = "Combat Difficulty";
-        public const string PluginVersion = "1.4.2";
+        public const string PluginVersion = "1.4.3";
 
         private static CombatDifficultyPlugin instance;
 
@@ -505,7 +505,6 @@ namespace LegendOfMortalCombatDifficulty
             stat.DefaultHealth = ScalePositive(stat.DefaultHealth, healthScale);
 
             stat.Strength = ScaleNonNegative(stat.Strength, offenseScale);
-            stat.Talking = ScaleNonNegative(stat.Talking, offenseScale);
             stat.Sword = ScaleNonNegative(stat.Sword, offenseScale);
             stat.Fist = ScaleNonNegative(stat.Fist, offenseScale);
             stat.MartialWeapon = ScaleNonNegative(stat.MartialWeapon, offenseScale);
