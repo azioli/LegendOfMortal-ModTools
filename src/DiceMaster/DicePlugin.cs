@@ -22,6 +22,17 @@ namespace DiceMaster
 			public const string AssetName = "DiceInputField";
 		}
 
+		private sealed class ConditionOverlayEntry
+		{
+			public string Text;
+
+			public float ExpiresAt;
+		}
+
+		private const int MaxVisibleConditionOverlays = 3;
+
+		private const int MaxPendingConditionOverlays = 24;
+
 		public GameObject DictInputPrefab;
 
 		private static ManualLogSource _logger;
@@ -62,9 +73,13 @@ namespace DiceMaster
 
 		private GUIStyle conditionOverlayTextStyle;
 
-		private string conditionOverlayText = string.Empty;
+		private readonly List<ConditionOverlayEntry> activeConditionOverlays =
+			new List<ConditionOverlayEntry>();
 
-		private float conditionOverlayUntil;
+		private readonly Queue<ConditionOverlayEntry> pendingConditionOverlays =
+			new Queue<ConditionOverlayEntry>();
+
+		private GUIStyle conditionOverlayQueueStyle;
 
 		private bool isInitialized;
 
@@ -161,6 +176,11 @@ namespace DiceMaster
 				wordWrap = true,
 				alignment = TextAnchor.UpperLeft
 			};
+			conditionOverlayQueueStyle = new GUIStyle(GUI.skin.label)
+			{
+				fontSize = Mathf.Max(14, (int)(16f * scaleFactor)),
+				alignment = TextAnchor.MiddleRight
+			};
 		}
 
 		private void Update()
@@ -233,43 +253,127 @@ namespace DiceMaster
 				return;
 			}
 
-			conditionOverlayText = message.Trim();
-			float duration = Mathf.Clamp(
-				ConfigManager.ConditionOverlayDurationSeconds.Value,
-				1f,
-				15f);
-			conditionOverlayUntil = Time.realtimeSinceStartup + duration;
+			string text = message.Trim();
+			float now = Time.realtimeSinceStartup;
+			for (int index = 0; index < activeConditionOverlays.Count; index++)
+			{
+				ConditionOverlayEntry active = activeConditionOverlays[index];
+				if (string.Equals(active.Text, text, StringComparison.Ordinal))
+				{
+					active.ExpiresAt = now + GetConditionOverlayDuration();
+					return;
+				}
+			}
+
+			foreach (ConditionOverlayEntry pending in pendingConditionOverlays)
+			{
+				if (string.Equals(pending.Text, text, StringComparison.Ordinal))
+				{
+					return;
+				}
+			}
+
+			ConditionOverlayEntry entry = new ConditionOverlayEntry { Text = text };
+			if (activeConditionOverlays.Count < MaxVisibleConditionOverlays)
+			{
+				ActivateConditionOverlay(entry, now);
+				return;
+			}
+
+			if (pendingConditionOverlays.Count >= MaxPendingConditionOverlays)
+			{
+				pendingConditionOverlays.Dequeue();
+			}
+			pendingConditionOverlays.Enqueue(entry);
 		}
 
 		private void DrawConditionOverlay()
 		{
 			float now = Time.realtimeSinceStartup;
-			if (string.IsNullOrEmpty(conditionOverlayText) || now >= conditionOverlayUntil)
+			UpdateConditionOverlayQueue(now);
+			if (activeConditionOverlays.Count == 0)
 			{
 				return;
 			}
 
 			float width = Mathf.Min(780f * Mathf.Max(0.8f, scaleFactor), Screen.width - 40f);
-			GUIContent content = new GUIContent(conditionOverlayText);
-			float textHeight = conditionOverlayTextStyle.CalcHeight(content, width - 32f);
-			float height = Mathf.Min(textHeight + 24f, Screen.height * 0.55f);
-			Rect background = new Rect(Screen.width - width - 24f, 70f, width, height);
-			Rect textRect = new Rect(
-				background.x + 16f,
-				background.y + 12f,
-				background.width - 32f,
-				background.height - 24f);
-
 			int previousDepth = GUI.depth;
 			Color previousColor = GUI.color;
 			GUI.depth = -900;
-			float remaining = conditionOverlayUntil - now;
-			float alpha = remaining < 0.35f ? Mathf.Clamp01(remaining / 0.35f) : 1f;
-			GUI.color = new Color(1f, 1f, 1f, alpha);
-			GUI.Label(background, GUIContent.none, conditionOverlayBackgroundStyle);
-			GUI.Label(textRect, content, conditionOverlayTextStyle);
+
+			float spacing = 8f;
+			float availableHeight = Mathf.Max(120f, Screen.height - 120f);
+			float maxCardHeight = Mathf.Max(
+				60f,
+				(availableHeight - spacing * (activeConditionOverlays.Count - 1)) /
+				activeConditionOverlays.Count);
+			float x = Screen.width - width - 24f;
+			float y = 70f;
+
+			for (int index = 0; index < activeConditionOverlays.Count; index++)
+			{
+				ConditionOverlayEntry entry = activeConditionOverlays[index];
+				GUIContent content = new GUIContent(entry.Text);
+				float textHeight = conditionOverlayTextStyle.CalcHeight(content, width - 32f);
+				float height = Mathf.Min(textHeight + 24f, maxCardHeight);
+				Rect background = new Rect(x, y, width, height);
+				Rect textRect = new Rect(
+					background.x + 16f,
+					background.y + 12f,
+					background.width - 32f,
+					background.height - 24f);
+				float remaining = entry.ExpiresAt - now;
+				float alpha = remaining < 0.35f
+					? Mathf.Clamp01(remaining / 0.35f)
+					: 1f;
+				GUI.color = new Color(1f, 1f, 1f, alpha);
+				GUI.Label(background, GUIContent.none, conditionOverlayBackgroundStyle);
+				GUI.Label(textRect, content, conditionOverlayTextStyle);
+				y += height + spacing;
+			}
+
+			if (pendingConditionOverlays.Count > 0)
+			{
+				GUI.color = previousColor;
+				GUI.Label(
+					new Rect(x, Mathf.Min(y, Screen.height - 34f), width, 28f),
+					"另有 " + pendingConditionOverlays.Count + " 组条件等待显示",
+					conditionOverlayQueueStyle);
+			}
+
 			GUI.color = previousColor;
 			GUI.depth = previousDepth;
+		}
+
+		private void UpdateConditionOverlayQueue(float now)
+		{
+			for (int index = activeConditionOverlays.Count - 1; index >= 0; index--)
+			{
+				if (activeConditionOverlays[index].ExpiresAt <= now)
+				{
+					activeConditionOverlays.RemoveAt(index);
+				}
+			}
+
+			while (activeConditionOverlays.Count < MaxVisibleConditionOverlays &&
+				pendingConditionOverlays.Count > 0)
+			{
+				ActivateConditionOverlay(pendingConditionOverlays.Dequeue(), now);
+			}
+		}
+
+		private void ActivateConditionOverlay(ConditionOverlayEntry entry, float now)
+		{
+			entry.ExpiresAt = now + GetConditionOverlayDuration();
+			activeConditionOverlays.Add(entry);
+		}
+
+		private static float GetConditionOverlayDuration()
+		{
+			return Mathf.Clamp(
+				ConfigManager.ConditionOverlayDurationSeconds.Value,
+				1f,
+				15f);
 		}
 
 		private void DrawLogWindow(int windowID)
