@@ -2,7 +2,7 @@
 
 《活侠传》BepInEx 辅助工具集。目前包含：
 
-- `FlagEditor` v1.4.0
+- `FlagEditor` v1.5.0
 - `FlagMappingDumper` v1.0.0
 - `DiceMaster` v1.2.0
 - `CombatDifficulty` v1.4.2
@@ -35,6 +35,8 @@ LegendOfMortal/
 ## FlagEditor
 
 游戏内按 `F7` 打开。
+
+窗口分为 `Flag 编辑`、`功能控制` 和 `人物技能` 三个独立分页；Flag 搜索与数值编辑不再和各类功能开关挤在同一页。
 
 主要功能：
 
