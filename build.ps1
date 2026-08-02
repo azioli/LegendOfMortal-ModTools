@@ -26,6 +26,7 @@ $requiredFiles = @(
     $compiler,
     (Join-Path $bepInExCoreDir "0Harmony.dll"),
     (Join-Path $bepInExCoreDir "BepInEx.Core.dll"),
+    (Join-Path $bepInExCoreDir "BepInEx.Unity.Common.dll"),
     (Join-Path $bepInExCoreDir "BepInEx.Unity.Mono.dll"),
     (Join-Path $managedDir "Mortal.Battle.dll"),
     (Join-Path $managedDir "Mortal.Combat.dll"),
@@ -41,6 +42,8 @@ $requiredFiles = @(
     (Join-Path $managedDir "UnityEngine.IMGUIModule.dll"),
     (Join-Path $managedDir "UnityEngine.TextRenderingModule.dll"),
     (Join-Path $managedDir "UnityEngine.UI.dll"),
+    (Join-Path $managedDir "UnityEngine.UIModule.dll"),
+    (Join-Path $managedDir "Unity.InputSystem.dll"),
     (Join-Path $managedDir "netstandard.dll")
 )
 
@@ -57,6 +60,8 @@ $combatDifficultyOutputDir = Join-Path $outputDir "CombatDifficulty"
 New-Item -ItemType Directory -Force -Path $combatDifficultyOutputDir | Out-Null
 $mortalCheatOutputDir = Join-Path $outputDir "MortalCheat"
 New-Item -ItemType Directory -Force -Path $mortalCheatOutputDir | Out-Null
+$saveSlotExpanderOutputDir = Join-Path $outputDir "LOM_SaveSlotExpander"
+New-Item -ItemType Directory -Force -Path $saveSlotExpanderOutputDir | Out-Null
 
 $commonReferences = @(
     "/reference:$bepInExCoreDir\BepInEx.Core.dll",
@@ -168,9 +173,40 @@ if ($LASTEXITCODE -ne 0) {
     throw "MortalCheat build failed with exit code: $LASTEXITCODE"
 }
 
+$saveSlotExpanderSources = Get-ChildItem `
+    -LiteralPath (Join-Path $PSScriptRoot "src\SaveSlotExpander") `
+    -Recurse `
+    -Filter "*.cs" |
+    Select-Object -ExpandProperty FullName
+
+$saveSlotExpanderArguments = @(
+    "/nologo",
+    "/target:library",
+    "/langversion:9.0",
+    "/optimize+",
+    "/out:$saveSlotExpanderOutputDir\LOM_SaveSlotExpander.dll",
+    "/reference:$bepInExCoreDir\0Harmony.dll",
+    "/reference:$bepInExCoreDir\BepInEx.Unity.Common.dll",
+    "/reference:$managedDir\UnityEngine.UI.dll",
+    "/reference:$managedDir\UnityEngine.UIModule.dll",
+    "/reference:$managedDir\UnityEngine.TextRenderingModule.dll",
+    "/reference:$managedDir\Unity.InputSystem.dll"
+) + $commonReferences + $saveSlotExpanderSources
+
+& $compiler $saveSlotExpanderArguments
+if ($LASTEXITCODE -ne 0) {
+    throw "SaveSlotExpander build failed with exit code: $LASTEXITCODE"
+}
+
+Copy-Item `
+    -LiteralPath (Join-Path $PSScriptRoot "src\SaveSlotExpander\LICENSE.txt") `
+    -Destination (Join-Path $saveSlotExpanderOutputDir "LICENSE.txt") `
+    -Force
+
 Write-Host "Build completed:"
 Write-Host "  $outputDir\FlagEditor.dll"
 Write-Host "  $outputDir\FlagMappingDumper.dll"
 Write-Host "  $diceMasterOutputDir\DiceMaster_Fix.dll"
 Write-Host "  $combatDifficultyOutputDir\CombatDifficulty.dll"
 Write-Host "  $mortalCheatOutputDir\MortalCheat.dll"
+Write-Host "  $saveSlotExpanderOutputDir\LOM_SaveSlotExpander.dll"

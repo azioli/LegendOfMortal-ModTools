@@ -7,8 +7,9 @@
 - `DiceMaster` v1.2.0
 - `CombatDifficulty` v1.4.2
 - `MortalCheat` v2.0.0
+- `LOM Save Slot Expander` v1.2.0
 
-本仓库包含自编写插件，以及从当前私用 DiceMaster v3 修正版迁移并维护的模块；不包含游戏文件、存档或运行时导出的当前存档数据。
+本仓库包含自编写插件，以及经许可迁移并维护的第三方模块；不包含游戏文件、存档或运行时导出的当前存档数据。
 
 ## 安装
 
@@ -28,8 +29,11 @@ LegendOfMortal/
       │  └─ DiceMaster_Fix.dll
       ├─ CombatDifficulty/
       │  └─ CombatDifficulty.dll
-      └─ MortalCheat/
-         └─ MortalCheat.dll
+      ├─ MortalCheat/
+      │  └─ MortalCheat.dll
+      └─ LOM_SaveSlotExpander/
+         ├─ LOM_SaveSlotExpander.dll
+         └─ LICENSE.txt
 ```
 
 ## FlagEditor
@@ -106,6 +110,16 @@ F7 数据编辑器重复的功能，方便按原来的快捷键使用：
 锁定只在当前游戏运行期间生效，不会保存为 Mod 配置；被修改的游戏数值会在正常保存时进入存档。
 
 详细说明见 [MortalCheat F1 使用说明](docs/MortalCheat_使用说明.md)。
+
+## LOM Save Slot Expander
+
+把原版保存/读取界面的 20 个存档位扩展为默认 100 个，可通过配置调整为 `2–999`。模块只修改界面槽位数量，不改变存档格式；移除后额外槽位中的文件仍会保留。
+
+为避免新增不需要的快捷键，整合版默认关闭上游的 F2 存档备注和 F3 最近存档排序，只启用槽位扩展与列表元数据缓存。
+
+本模块基于 [ame-chan/lom_saveslotexpander](https://gitlab.com/ame-chan/lom_saveslotexpander) `v1.2.0`，按照 MIT 许可证导入并保留许可证文本。
+
+详细说明见 [SaveSlotExpander 使用说明](docs/SaveSlotExpander_使用说明.md)。
 
 ## 从源码编译
 
