@@ -62,6 +62,8 @@ $mortalCheatOutputDir = Join-Path $outputDir "MortalCheat"
 New-Item -ItemType Directory -Force -Path $mortalCheatOutputDir | Out-Null
 $saveSlotExpanderOutputDir = Join-Path $outputDir "LOM_SaveSlotExpander"
 New-Item -ItemType Directory -Force -Path $saveSlotExpanderOutputDir | Out-Null
+$quickSaveLoadOutputDir = Join-Path $outputDir "QuickSaveLoad"
+New-Item -ItemType Directory -Force -Path $quickSaveLoadOutputDir | Out-Null
 
 $commonReferences = @(
     "/reference:$bepInExCoreDir\BepInEx.Core.dll",
@@ -198,6 +200,27 @@ if ($LASTEXITCODE -ne 0) {
     throw "SaveSlotExpander build failed with exit code: $LASTEXITCODE"
 }
 
+$quickSaveLoadSources = Get-ChildItem `
+    -LiteralPath (Join-Path $PSScriptRoot "src\QuickSaveLoad") `
+    -Recurse `
+    -Filter "*.cs" |
+    Select-Object -ExpandProperty FullName
+
+$quickSaveLoadArguments = @(
+    "/nologo",
+    "/target:library",
+    "/langversion:7.3",
+    "/optimize+",
+    "/out:$quickSaveLoadOutputDir\QuickSaveLoad.dll.disabled",
+    "/reference:$managedDir\Fungus.dll",
+    "/reference:$managedDir\UnityEngine.TextRenderingModule.dll"
+) + $commonReferences + $quickSaveLoadSources
+
+& $compiler $quickSaveLoadArguments
+if ($LASTEXITCODE -ne 0) {
+    throw "QuickSaveLoad build failed with exit code: $LASTEXITCODE"
+}
+
 Copy-Item `
     -LiteralPath (Join-Path $PSScriptRoot "src\SaveSlotExpander\LICENSE.txt") `
     -Destination (Join-Path $saveSlotExpanderOutputDir "LICENSE.txt") `
@@ -210,3 +233,4 @@ Write-Host "  $diceMasterOutputDir\DiceMaster_Fix.dll"
 Write-Host "  $combatDifficultyOutputDir\CombatDifficulty.dll"
 Write-Host "  $mortalCheatOutputDir\MortalCheat.dll"
 Write-Host "  $saveSlotExpanderOutputDir\LOM_SaveSlotExpander.dll"
+Write-Host "  $quickSaveLoadOutputDir\QuickSaveLoad.dll.disabled (disabled by default)"
