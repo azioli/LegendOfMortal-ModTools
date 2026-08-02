@@ -6,6 +6,7 @@
 - `FlagMappingDumper` v1.0.0
 - `DiceMaster` v1.2.0
 - `CombatDifficulty` v1.4.2
+- `MortalCheat` v2.0.0
 
 本仓库包含自编写插件，以及从当前私用 DiceMaster v3 修正版迁移并维护的模块；不包含游戏文件、存档或运行时导出的当前存档数据。
 
@@ -25,8 +26,10 @@ LegendOfMortal/
       ├─ FlagMappingDumper.dll
       ├─ DiceMaster/
       │  └─ DiceMaster_Fix.dll
-      └─ CombatDifficulty/
-         └─ CombatDifficulty.dll
+      ├─ CombatDifficulty/
+      │  └─ CombatDifficulty.dll
+      └─ MortalCheat/
+         └─ MortalCheat.dll
 ```
 
 ## FlagEditor
@@ -86,6 +89,21 @@ BepInEx/plugins/flag_mapping_runtime.csv
 - 敌人属性只在战斗初始化和生命钳制时短暂修改并立即还原，不写入游戏资源或存档。
 
 详细说明见 [CombatDifficulty 使用说明](docs/CombatDifficulty_使用说明.md)。
+
+## MortalCheat F1 修改器
+
+游戏内按 `F1` 打开独立修改器窗口。该模块从旧版“活侠传内置修改器 v2 fix”迁移，保留与
+F7 数据编辑器重复的功能，方便按原来的快捷键使用：
+
+- 修改完整角色属性和人物好感度。
+- 修改书籍、消耗品、贵重品和杂物数量。
+- 搜索中文物品名称或内部 ID。
+- 锁定角色属性或好感度，并可随时修改锁定值、解除锁定。
+
+移植版修复了旧版只能加入锁定列表、取消勾选却不会移除，以及 F1 在同一帧重复判定的问题。
+锁定只在当前游戏运行期间生效，不会保存为 Mod 配置；被修改的游戏数值会在正常保存时进入存档。
+
+详细说明见 [MortalCheat F1 使用说明](docs/MortalCheat_使用说明.md)。
 
 ## 从源码编译
 
