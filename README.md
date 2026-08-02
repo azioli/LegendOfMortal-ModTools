@@ -4,9 +4,9 @@
 
 - `FlagEditor` v1.5.0
 - `FlagMappingDumper` v1.0.0
-- `DiceMaster` v1.2.0
+- `DiceMaster` v1.3.0
 - `CombatDifficulty` v1.4.2
-- `MortalCheat` v2.0.0
+- `MortalCheat` v2.1.0
 - `LOM Save Slot Expander` v1.2.0
 - `Quick Save Load` v1.0.0
 
@@ -80,7 +80,7 @@ BepInEx/plugins/flag_mapping_runtime.csv
 - `OPTIONS`、`SWITCH`、`EVENTS`、`MISSIONS` 四个分页。
 - 选项结果、分支条件、随机事件和设施剧情解析。
 - 指定下一次养成事件或剧情任务。
-- 将原本只写入回想记录的分支与任务检查同步显示到剧情屏幕。
+- 使用不调用原版浮字队列的非阻塞叠加层显示分支条件；任务检查屏幕显示独立控制并默认关闭。
 
 详细说明见 [DiceMaster 使用说明](docs/DiceMaster_使用说明.md)。
 
@@ -107,6 +107,7 @@ F7 数据编辑器重复的功能，方便按原来的快捷键使用：
 - 修改完整角色属性和人物好感度。
 - 修改书籍、消耗品、贵重品和杂物数量。
 - 搜索中文物品名称或内部 ID。
+- 输入有效整数后立即写入，不再需要点击“应用”或按 Enter。
 - 锁定角色属性或好感度，并可随时修改锁定值、解除锁定。
 
 移植版修复了旧版只能加入锁定列表、取消勾选却不会移除，以及 F1 在同一帧重复判定的问题。

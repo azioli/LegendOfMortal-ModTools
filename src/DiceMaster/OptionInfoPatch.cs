@@ -121,7 +121,7 @@ namespace DiceMaster
 					stringBuilder.AppendLine("    时限：" + periodText);
 				}
 			}
-			PrintToNarrativeLog(stringBuilder.ToString());
+			PrintToNarrativeLog(stringBuilder.ToString(), isMissionCheck: true);
 		}
 
 		[HarmonyPrefix]
@@ -219,10 +219,11 @@ namespace DiceMaster
 			}
 		}
 
-		private static void PrintToNarrativeLog(string message)
+		private static void PrintToNarrativeLog(string message, bool isMissionCheck = false)
 		{
 			string text = Regex.Replace(message, "^\\s*$\\n|\\r", string.Empty, RegexOptions.Multiline).Trim();
-			NarrativeLog narrativeLog = FungusManager.Instance.NarrativeLog;
+			FungusManager fungusManager = FungusManager.Instance;
+			NarrativeLog narrativeLog = fungusManager == null ? null : fungusManager.NarrativeLog;
 			if (ConfigManager.DisplayConditionInHistory.Value && narrativeLog != null)
 			{
 				NarrativeLogEntry entry = new NarrativeLogEntry
@@ -233,35 +234,12 @@ namespace DiceMaster
 				narrativeLog.AddLine(entry);
 			}
 
-			if (ConfigManager.DisplayConditionOnScreen.Value)
+			bool displayOnScreen = isMissionCheck
+				? ConfigManager.DisplayMissionCheckOnScreen.Value
+				: ConfigManager.DisplayConditionOnScreen.Value;
+			if (displayOnScreen && DicePlugin.Instance != null)
 			{
-				DisplayOnStoryScreen(text);
-			}
-		}
-
-		private static void DisplayOnStoryScreen(string message)
-		{
-			try
-			{
-				StoryMainUI storyUi = StoryMainUI.Instance;
-				if (storyUi == null)
-				{
-					return;
-				}
-
-				string[] lines = message.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-				for (int index = 0; index < lines.Length; index++)
-				{
-					string line = lines[index].Trim();
-					if (line.Length > 0)
-					{
-						storyUi.DisplayMessageText("<size=23%>" + line + "</size>");
-					}
-				}
-			}
-			catch (Exception exception)
-			{
-				DicePlugin.LogError("Unable to display condition on story screen: " + exception.Message);
+				DicePlugin.Instance.ShowConditionOverlay(text);
 			}
 		}
 	}

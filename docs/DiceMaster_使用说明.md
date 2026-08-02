@@ -1,6 +1,6 @@
 # DiceMaster 使用说明
 
-当前版本：`1.2.0`
+当前版本：`1.3.0`
 
 本模块以当前实际安装的 `骰子大师 v3 修正版（显示选项结果）` 为功能基线，保留原来的独立窗口、配置名称和控骰输入框，并新增剧情屏幕即时显示条件。
 
@@ -42,13 +42,20 @@ EnableDiceController = false
 DisplayConditionInHistory = true
 ```
 
-本版本新增：
+本版本提供两个独立的屏幕显示开关：
 
 ```ini
 DisplayConditionOnScreen = true
+DisplayMissionCheckOnScreen = false
 ```
 
-开启后，同一份条件内容还会即时显示在剧情屏幕，包括好感、性情、技能、Flag、心上人及其他由游戏条件系统提供的判断。这个设置也可以在 `Tab` 窗口顶部动态切换，不需要重启游戏。
+`DisplayConditionOnScreen` 显示剧情分支条件，包括好感、性情、技能、Flag、心上人及其他由游戏条件系统提供的判断。`DisplayMissionCheckOnScreen` 控制频繁出现的任务检查，默认关闭。两个设置都可以在 `Tab` 窗口顶部动态切换，不需要重启游戏。
+
+屏幕提示不再调用游戏原版 `FloatingText` 队列，而是一次显示整组条件的只读叠加层。它不创建交互控件、不占用键盘焦点，并按真实时间自动消失，因此不需要按住 Ctrl 加速。显示时长可通过以下配置调整，实际会限制在 1–15 秒：
+
+```ini
+ConditionOverlayDurationSeconds = 4.0
+```
 
 这与 `FlagEditor` 的“检查点更新显示”不同：
 
@@ -69,7 +76,9 @@ DisplayConditionOnScreen = true
 
 - `EnableDiceController`：启用控骰与重新掷骰。
 - `EnableOptionInfo`：启用选项、分支、事件和任务解析。
-- `DisplayConditionOnScreen`：将分支与任务检查即时显示到剧情屏幕。
+- `DisplayConditionOnScreen`：用非阻塞叠加层显示剧情分支条件。
+- `DisplayMissionCheckOnScreen`：是否同时显示任务检查，默认关闭。
+- `ConditionOverlayDurationSeconds`：屏幕条件提示的真实时间秒数，默认 4 秒。
 - `DisplayConditionInHistory`：将分支与任务检查写入回想/对话历史，可在 `Tab` 窗口即时切换。
 - `LogMenuToggleKey`：DiceMaster 窗口按键，默认 `Tab`。
 - `SpeedUpKey`：保留原 v3 配置项以兼容旧配置。

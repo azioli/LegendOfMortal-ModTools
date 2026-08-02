@@ -18,6 +18,10 @@ namespace DiceMaster.Config
 
 		public static ConfigElement<bool> DisplayConditionOnScreen;
 
+		public static ConfigElement<bool> DisplayMissionCheckOnScreen;
+
+		public static ConfigElement<float> ConditionOverlayDurationSeconds;
+
 		public static ConfigElement<bool> DisplayConditionInHistory;
 
 		public static ConfigElement<KeyCode> LogMenuToggleKey;
@@ -92,8 +96,16 @@ namespace DiceMaster.Config
 			EnableOptionInfo = new ConfigElement<bool>("EnableOptionInfo", "Enable option info", defaultValue: true);
 			DisplayConditionOnScreen = new ConfigElement<bool>(
 				"DisplayConditionOnScreen",
-				"Display DiceMaster branch and mission checks on the story screen",
+				"Display DiceMaster branch checks in a non-blocking story overlay",
 				defaultValue: true);
+			DisplayMissionCheckOnScreen = new ConfigElement<bool>(
+				"DisplayMissionCheckOnScreen",
+				"Display mission checks in the non-blocking story overlay",
+				defaultValue: false);
+			ConditionOverlayDurationSeconds = new ConfigElement<float>(
+				"ConditionOverlayDurationSeconds",
+				"Real-time seconds that the non-blocking condition overlay remains visible",
+				4f);
 			DisplayConditionInHistory = new ConfigElement<bool>(
 				"DisplayConditionInHistory",
 				"Write DiceMaster branch and mission checks to narrative history",

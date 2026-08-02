@@ -14,7 +14,7 @@ namespace LegendOfMortalMortalCheat
     {
         public const string PluginGuid = "MortalCheat";
         public const string PluginName = "MortalCheat F1 Port";
-        public const string PluginVersion = "2.0.0";
+        public const string PluginVersion = "2.1.0";
 
         private enum EditorTab
         {
@@ -57,7 +57,7 @@ namespace LegendOfMortalMortalCheat
         private EditorTab currentTab;
         private bool windowOpen;
         private string searchText = string.Empty;
-        private string statusText = "载入存档后按 F1 打开，修改数值后点“应用”或按 Enter。";
+        private string statusText = "载入存档后按 F1 打开；输入有效整数后会立即生效。";
 
         private void Awake()
         {
@@ -132,7 +132,7 @@ namespace LegendOfMortalMortalCheat
             GUILayout.Label("名称", GUILayout.Width(285f));
             GUILayout.Label("锁定", GUILayout.Width(58f));
             GUILayout.Label("数值", GUILayout.Width(110f));
-            GUILayout.Label("操作", GUILayout.Width(62f));
+            GUILayout.Label("写入", GUILayout.Width(62f));
             GUILayout.Label("允许范围");
             GUILayout.EndHorizontal();
 
@@ -337,29 +337,21 @@ namespace LegendOfMortalMortalCheat
                 GUILayout.Space(62f);
             }
 
+            string previousInput = entry.InputText ?? currentValue.ToString();
             GUI.SetNextControlName(controlName);
-            entry.InputText = GUILayout.TextField(
-                entry.InputText ?? currentValue.ToString(),
+            string newInput = GUILayout.TextField(
+                previousInput,
                 12,
                 GUILayout.Width(105f));
-            bool apply = GUILayout.Button("应用", GUILayout.Width(58f));
-
-            Event currentEvent = Event.current;
-            if (currentEvent.type == EventType.KeyDown &&
-                (currentEvent.keyCode == KeyCode.Return ||
-                    currentEvent.keyCode == KeyCode.KeypadEnter) &&
-                string.Equals(GUI.GetNameOfFocusedControl(), controlName, StringComparison.Ordinal))
-            {
-                apply = true;
-                currentEvent.Use();
-            }
+            entry.InputText = newInput;
+            GUILayout.Label("即时", GUILayout.Width(58f));
 
             GUILayout.Label(
                 minValue + " – " + maxValue,
                 GUILayout.MinWidth(105f));
             GUILayout.EndHorizontal();
 
-            if (apply)
+            if (!string.Equals(newInput, previousInput, StringComparison.Ordinal))
             {
                 ApplyEntryValue(entry, minValue, maxValue, setValue);
             }
@@ -375,7 +367,9 @@ namespace LegendOfMortalMortalCheat
             int value;
             if (!int.TryParse(entry.InputText, out value))
             {
-                statusText = "“" + entry.DisplayName + "”的输入不是有效整数。";
+                statusText = string.IsNullOrWhiteSpace(entry.InputText)
+                    ? "“" + entry.DisplayName + "”尚未输入完整整数；原值未改变。"
+                    : "“" + entry.DisplayName + "”的输入不是有效整数；原值未改变。";
                 return;
             }
 
@@ -393,7 +387,6 @@ namespace LegendOfMortalMortalCheat
             }
 
             setValue(value);
-            entry.InputText = value.ToString();
             entry.LastObservedValue = value;
             statusText =
                 "已将“" + entry.DisplayName + "”设为 " + value +
