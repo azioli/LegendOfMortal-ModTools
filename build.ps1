@@ -211,7 +211,7 @@ $quickSaveLoadArguments = @(
     "/target:library",
     "/langversion:7.3",
     "/optimize+",
-    "/out:$quickSaveLoadOutputDir\QuickSaveLoad.dll",
+    "/out:$quickSaveLoadOutputDir\QuickSaveLoad.dll.disabled",
     "/reference:$managedDir\Fungus.dll",
     "/reference:$managedDir\UnityEngine.TextRenderingModule.dll"
 ) + $commonReferences + $quickSaveLoadSources
@@ -233,4 +233,4 @@ Write-Host "  $diceMasterOutputDir\DiceMaster_Fix.dll"
 Write-Host "  $combatDifficultyOutputDir\CombatDifficulty.dll"
 Write-Host "  $mortalCheatOutputDir\MortalCheat.dll"
 Write-Host "  $saveSlotExpanderOutputDir\LOM_SaveSlotExpander.dll"
-Write-Host "  $quickSaveLoadOutputDir\QuickSaveLoad.dll"
+Write-Host "  $quickSaveLoadOutputDir\QuickSaveLoad.dll.disabled (disabled by default)"

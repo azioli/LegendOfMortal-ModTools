@@ -1,6 +1,20 @@
 # Quick Save Load 使用说明
 
+## 默认状态
+
+整合包默认将插件保存为：
+
+```text
+BepInEx/plugins/QuickSaveLoad/QuickSaveLoad.dll.disabled
+```
+
+BepInEx 不会加载扩展名为 `.disabled` 的文件，所以默认不占用任何按键。若确定需要使用，请将文件名改为 `QuickSaveLoad.dll`，然后完全退出并重新启动游戏。要再次禁用，则改回 `.dll.disabled`。
+
+该功能无法安全突破游戏原本的存档时机限制。剧情演出、战斗或场景切换中，游戏可能没有完整且可恢复的状态，因此插件会主动拒绝保存。
+
 ## 快捷键
+
+以下按键只在手动启用插件后生效：
 
 - `F4`：快速存档。
 - `F5`：快速读档。
@@ -27,7 +41,7 @@
 
 ## 配置
 
-首次启动后会生成：
+手动启用并首次启动后会生成：
 
 ```text
 BepInEx/config/LegendOfMortal.QuickSaveLoad.cfg
