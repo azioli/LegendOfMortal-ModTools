@@ -16,7 +16,7 @@ namespace LegendOfMortalCombatDifficulty
     {
         public const string PluginGuid = "LegendOfMortal.CombatDifficulty";
         public const string PluginName = "Combat Difficulty";
-        public const string PluginVersion = "1.4.0";
+        public const string PluginVersion = "1.4.1";
 
         private static CombatDifficultyPlugin instance;
 
@@ -33,6 +33,7 @@ namespace LegendOfMortalCombatDifficulty
         private Harmony harmony;
         private Rect windowRect = new Rect(40f, 120f, 470f, 500f);
         private bool windowOpen;
+        private string healthMultiplierInput;
         private bool enemyDataTemporarilyScaled;
         private bool enemyRuntimeScaled;
         private CombatStat activeEnemyData;
@@ -87,6 +88,7 @@ namespace LegendOfMortalCombatDifficulty
                 new ConfigDescription(
                     "Independent multiplier for enemy health. 100 keeps the original value.",
                     new AcceptableValueRange<int>(100, 1000)));
+            healthMultiplierInput = healthMultiplierPercent.Value.ToString();
             staminaMultiplierPercent = Config.Bind(
                 "Difficulty",
                 "StaminaMultiplierPercent",
@@ -129,6 +131,10 @@ namespace LegendOfMortalCombatDifficulty
             if (Input.GetKeyDown(toggleKey.Value))
             {
                 windowOpen = !windowOpen;
+                if (windowOpen)
+                {
+                    healthMultiplierInput = healthMultiplierPercent.Value.ToString();
+                }
             }
         }
 
@@ -173,11 +179,27 @@ namespace LegendOfMortalCombatDifficulty
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("生命倍率：", GUILayout.Width(115f));
-            int newHealthMultiplier = Mathf.RoundToInt(
-                GUILayout.HorizontalSlider(healthMultiplierPercent.Value, 100f, 1000f));
-            GUILayout.Label(newHealthMultiplier + "%", GUILayout.Width(56f));
+            GUI.SetNextControlName("HealthMultiplierInput");
+            healthMultiplierInput = GUILayout.TextField(
+                healthMultiplierInput ?? healthMultiplierPercent.Value.ToString(),
+                4,
+                GUILayout.Width(80f));
+            GUILayout.Label("%", GUILayout.Width(20f));
+            bool applyHealthMultiplier = GUILayout.Button("应用", GUILayout.Width(60f));
             GUILayout.EndHorizontal();
-            SetConfigValue(healthMultiplierPercent, newHealthMultiplier);
+            Event currentEvent = Event.current;
+            if (currentEvent.type == EventType.KeyDown &&
+                (currentEvent.keyCode == KeyCode.Return ||
+                    currentEvent.keyCode == KeyCode.KeypadEnter) &&
+                GUI.GetNameOfFocusedControl() == "HealthMultiplierInput")
+            {
+                applyHealthMultiplier = true;
+                currentEvent.Use();
+            }
+            if (applyHealthMultiplier)
+            {
+                ApplyHealthMultiplierInput();
+            }
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("气力倍率：", GUILayout.Width(115f));
@@ -238,6 +260,20 @@ namespace LegendOfMortalCombatDifficulty
 
             entry.Value = value;
             Config.Save();
+        }
+
+        private void ApplyHealthMultiplierInput()
+        {
+            int parsedValue;
+            if (!int.TryParse(healthMultiplierInput, out parsedValue))
+            {
+                healthMultiplierInput = healthMultiplierPercent.Value.ToString();
+                return;
+            }
+
+            int clampedValue = Mathf.Clamp(parsedValue, 100, 1000);
+            SetConfigValue(healthMultiplierPercent, clampedValue);
+            healthMultiplierInput = clampedValue.ToString();
         }
 
         private void OnDestroy()

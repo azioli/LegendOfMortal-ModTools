@@ -5,7 +5,7 @@
 - `FlagEditor` v1.4.0
 - `FlagMappingDumper` v1.0.0
 - `DiceMaster` v1.2.0
-- `CombatDifficulty` v1.4.0
+- `CombatDifficulty` v1.4.1
 
 本仓库包含自编写插件，以及从当前私用 DiceMaster v3 修正版迁移并维护的模块；不包含游戏文件、存档或运行时导出的当前存档数据。
 
