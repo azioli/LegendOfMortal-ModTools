@@ -55,6 +55,8 @@ $diceMasterOutputDir = Join-Path $outputDir "DiceMaster"
 New-Item -ItemType Directory -Force -Path $diceMasterOutputDir | Out-Null
 $combatDifficultyOutputDir = Join-Path $outputDir "CombatDifficulty"
 New-Item -ItemType Directory -Force -Path $combatDifficultyOutputDir | Out-Null
+$mortalCheatOutputDir = Join-Path $outputDir "MortalCheat"
+New-Item -ItemType Directory -Force -Path $mortalCheatOutputDir | Out-Null
 
 $commonReferences = @(
     "/reference:$bepInExCoreDir\BepInEx.Core.dll",
@@ -147,8 +149,28 @@ if ($LASTEXITCODE -ne 0) {
     throw "CombatDifficulty build failed with exit code: $LASTEXITCODE"
 }
 
+$mortalCheatSources = Get-ChildItem `
+    -LiteralPath (Join-Path $PSScriptRoot "src\MortalCheat") `
+    -Recurse `
+    -Filter "*.cs" |
+    Select-Object -ExpandProperty FullName
+
+$mortalCheatArguments = @(
+    "/nologo",
+    "/target:library",
+    "/langversion:7.3",
+    "/optimize+",
+    "/out:$mortalCheatOutputDir\MortalCheat.dll"
+) + $commonReferences + $mortalCheatSources
+
+& $compiler $mortalCheatArguments
+if ($LASTEXITCODE -ne 0) {
+    throw "MortalCheat build failed with exit code: $LASTEXITCODE"
+}
+
 Write-Host "Build completed:"
 Write-Host "  $outputDir\FlagEditor.dll"
 Write-Host "  $outputDir\FlagMappingDumper.dll"
 Write-Host "  $diceMasterOutputDir\DiceMaster_Fix.dll"
 Write-Host "  $combatDifficultyOutputDir\CombatDifficulty.dll"
+Write-Host "  $mortalCheatOutputDir\MortalCheat.dll"
