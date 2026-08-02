@@ -12,9 +12,16 @@ using UnityEngine;
 
 namespace LegendOfMortalFlagTools
 {
-    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.4.0")]
+    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.5.0")]
     public sealed class FlagEditor : BaseUnityPlugin
     {
+        private enum EditorTab
+        {
+            Flags,
+            Controls,
+            Talents
+        }
+
         private static readonly FieldInfo DefaultField =
             typeof(FlagData).GetField("_default", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo TalentMaxLevelField =
@@ -39,7 +46,7 @@ namespace LegendOfMortalFlagTools
         private Vector2 talentResultScroll;
         private float nextHaremEnforcementTime;
         private bool isOpen;
-        private int editorTab;
+        private EditorTab editorTab;
         private string searchText = string.Empty;
         private string lastSearchText = null;
         private string selectedId = string.Empty;
@@ -148,34 +155,51 @@ namespace LegendOfMortalFlagTools
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(
-                editorTab == 0 ? "▶ Flag 与工具" : "Flag 与工具",
+                editorTab == EditorTab.Flags ? "▶ Flag 编辑" : "Flag 编辑",
                 GUILayout.Width(145f)))
             {
-                editorTab = 0;
+                editorTab = EditorTab.Flags;
             }
             if (GUILayout.Button(
-                editorTab == 1 ? "▶ 人物技能" : "人物技能",
+                editorTab == EditorTab.Controls ? "▶ 功能控制" : "功能控制",
                 GUILayout.Width(145f)))
             {
-                editorTab = 1;
+                editorTab = EditorTab.Controls;
+            }
+            if (GUILayout.Button(
+                editorTab == EditorTab.Talents ? "▶ 人物技能" : "人物技能",
+                GUILayout.Width(145f)))
+            {
+                editorTab = EditorTab.Talents;
                 ReloadTalents();
             }
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             GUILayout.Space(4f);
 
-            if (editorTab == 1)
+            switch (editorTab)
             {
-                DrawTalentEditor();
-                GUILayout.Space(8f);
-                GUILayout.Label(statusText, GUI.skin.box, GUILayout.Height(44f));
-                GUILayout.Label(
-                    "提示：技能修改会进入当前存档。等级会限制在 0 到该技能的游戏上限之间，建议先备份存档。");
-                GUILayout.EndVertical();
-                GUI.DragWindow(new Rect(0f, 0f, windowRect.width, 24f));
-                return;
+                case EditorTab.Controls:
+                    DrawControlPanel();
+                    break;
+                case EditorTab.Talents:
+                    DrawTalentEditor();
+                    GUILayout.Space(8f);
+                    GUILayout.Label(statusText, GUI.skin.box, GUILayout.Height(44f));
+                    GUILayout.Label(
+                        "提示：技能修改会进入当前存档。等级会限制在 0 到该技能的游戏上限之间，建议先备份存档。");
+                    break;
+                default:
+                    DrawFlagEditor();
+                    break;
             }
 
+            GUILayout.EndVertical();
+            GUI.DragWindow(new Rect(0f, 0f, windowRect.width, 24f));
+        }
+
+        private void DrawFlagEditor()
+        {
             GUILayout.BeginHorizontal();
             GUILayout.Label("搜索：", GUILayout.Width(55f));
             string newSearch = GUILayout.TextField(searchText, GUILayout.Height(24f));
@@ -193,21 +217,15 @@ namespace LegendOfMortalFlagTools
             }
             GUILayout.EndHorizontal();
 
-            DrawShopControl();
-            GUILayout.Space(6f);
-            DrawHaremControl();
-            GUILayout.Space(6f);
-            DrawCheckpointControl();
-            GUILayout.Space(6f);
-            DrawBattleControl();
-            GUILayout.Space(6f);
-
             RefreshFilterIfNeeded();
             GUILayout.Label(
                 "匹配 " + filteredFlags.Count + " / " + allFlags.Count +
                 "（可输入 ID，如 M10023；也可输入中文备注）");
 
-            resultScroll = GUILayout.BeginScrollView(resultScroll, GUI.skin.box, GUILayout.Height(150f));
+            resultScroll = GUILayout.BeginScrollView(
+                resultScroll,
+                GUI.skin.box,
+                GUILayout.Height(Mathf.Max(260f, windowRect.height - 320f)));
             int displayCount = Math.Min(filteredFlags.Count, 200);
             for (int index = 0; index < displayCount; index++)
             {
@@ -230,9 +248,36 @@ namespace LegendOfMortalFlagTools
             GUILayout.Space(8f);
             GUILayout.Label(statusText, GUI.skin.box, GUILayout.Height(44f));
             GUILayout.Label("提示：修改会作用于当前游戏数据，并在游戏正常保存时写入存档。建议先备份存档。");
+        }
 
-            GUILayout.EndVertical();
-            GUI.DragWindow(new Rect(0f, 0f, windowRect.width, 24f));
+        private void DrawControlPanel()
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("独立功能开关与即时操作");
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("刷新 Flag 状态", GUILayout.Width(105f)))
+            {
+                ReloadFlags();
+            }
+            if (GUILayout.Button("关闭", GUILayout.Width(60f)))
+            {
+                isOpen = false;
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(8f);
+            DrawShopControl();
+            GUILayout.Space(8f);
+            DrawHaremControl();
+            GUILayout.Space(8f);
+            DrawCheckpointControl();
+            GUILayout.Space(8f);
+            DrawBattleControl();
+
+            GUILayout.FlexibleSpace();
+            GUILayout.Label(statusText, GUI.skin.box, GUILayout.Height(44f));
+            GUILayout.Label(
+                "提示：这里的功能控制与 Flag 搜索、人物技能编辑相互独立。涉及存档数据的操作建议先备份存档。");
         }
 
         private void DrawTalentEditor()
