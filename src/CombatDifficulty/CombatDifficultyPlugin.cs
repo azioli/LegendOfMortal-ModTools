@@ -16,7 +16,7 @@ namespace LegendOfMortalCombatDifficulty
     {
         public const string PluginGuid = "LegendOfMortal.CombatDifficulty";
         public const string PluginName = "Combat Difficulty";
-        public const string PluginVersion = "1.4.1";
+        public const string PluginVersion = "1.4.2";
 
         private static CombatDifficultyPlugin instance;
 
@@ -34,6 +34,7 @@ namespace LegendOfMortalCombatDifficulty
         private Rect windowRect = new Rect(40f, 120f, 470f, 500f);
         private bool windowOpen;
         private string healthMultiplierInput;
+        private string staminaMultiplierInput;
         private bool enemyDataTemporarilyScaled;
         private bool enemyRuntimeScaled;
         private CombatStat activeEnemyData;
@@ -96,6 +97,7 @@ namespace LegendOfMortalCombatDifficulty
                 new ConfigDescription(
                     "Independent multiplier for enemy combat stamina (Qi). 100 keeps the original value.",
                     new AcceptableValueRange<int>(50, 300)));
+            staminaMultiplierInput = staminaMultiplierPercent.Value.ToString();
             smartEnemyActions = Config.Bind(
                 "Difficulty",
                 "SmartEnemyActions",
@@ -134,6 +136,7 @@ namespace LegendOfMortalCombatDifficulty
                 if (windowOpen)
                 {
                     healthMultiplierInput = healthMultiplierPercent.Value.ToString();
+                    staminaMultiplierInput = staminaMultiplierPercent.Value.ToString();
                 }
             }
         }
@@ -203,11 +206,27 @@ namespace LegendOfMortalCombatDifficulty
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("气力倍率：", GUILayout.Width(115f));
-            int newStaminaMultiplier = Mathf.RoundToInt(
-                GUILayout.HorizontalSlider(staminaMultiplierPercent.Value, 50f, 300f));
-            GUILayout.Label(newStaminaMultiplier + "%", GUILayout.Width(48f));
+            GUI.SetNextControlName("StaminaMultiplierInput");
+            staminaMultiplierInput = GUILayout.TextField(
+                staminaMultiplierInput ?? staminaMultiplierPercent.Value.ToString(),
+                3,
+                GUILayout.Width(80f));
+            GUILayout.Label("%", GUILayout.Width(20f));
+            bool applyStaminaMultiplier = GUILayout.Button("应用", GUILayout.Width(60f));
             GUILayout.EndHorizontal();
-            SetConfigValue(staminaMultiplierPercent, newStaminaMultiplier);
+            currentEvent = Event.current;
+            if (currentEvent.type == EventType.KeyDown &&
+                (currentEvent.keyCode == KeyCode.Return ||
+                    currentEvent.keyCode == KeyCode.KeypadEnter) &&
+                GUI.GetNameOfFocusedControl() == "StaminaMultiplierInput")
+            {
+                applyStaminaMultiplier = true;
+                currentEvent.Use();
+            }
+            if (applyStaminaMultiplier)
+            {
+                ApplyStaminaMultiplierInput();
+            }
 
             GUILayout.Space(6f);
             bool smart = GUILayout.Toggle(smartEnemyActions.Value, "智能出招");
@@ -274,6 +293,20 @@ namespace LegendOfMortalCombatDifficulty
             int clampedValue = Mathf.Clamp(parsedValue, 100, 1000);
             SetConfigValue(healthMultiplierPercent, clampedValue);
             healthMultiplierInput = clampedValue.ToString();
+        }
+
+        private void ApplyStaminaMultiplierInput()
+        {
+            int parsedValue;
+            if (!int.TryParse(staminaMultiplierInput, out parsedValue))
+            {
+                staminaMultiplierInput = staminaMultiplierPercent.Value.ToString();
+                return;
+            }
+
+            int clampedValue = Mathf.Clamp(parsedValue, 50, 300);
+            SetConfigValue(staminaMultiplierPercent, clampedValue);
+            staminaMultiplierInput = clampedValue.ToString();
         }
 
         private void OnDestroy()
