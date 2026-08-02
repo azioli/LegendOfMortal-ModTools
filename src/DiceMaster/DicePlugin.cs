@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace DiceMaster
 {
-	[BepInPlugin("DiceMaster", "DiceMaster", "1.2.0")]
+	[BepInPlugin("DiceMaster", "DiceMaster", "1.3.0")]
 	public class DicePlugin : BaseUnityPlugin
 	{
 		public static class Constants
@@ -21,6 +21,17 @@ namespace DiceMaster
 
 			public const string AssetName = "DiceInputField";
 		}
+
+		private sealed class ConditionOverlayEntry
+		{
+			public string Text;
+
+			public float ExpiresAt;
+		}
+
+		private const int MaxVisibleConditionOverlays = 3;
+
+		private const int MaxPendingConditionOverlays = 24;
 
 		public GameObject DictInputPrefab;
 
@@ -57,6 +68,18 @@ namespace DiceMaster
 		private GUIStyle darkBackgroundStyle;
 
 		private GUIStyle lightBackgroundStyle;
+
+		private GUIStyle conditionOverlayBackgroundStyle;
+
+		private GUIStyle conditionOverlayTextStyle;
+
+		private readonly List<ConditionOverlayEntry> activeConditionOverlays =
+			new List<ConditionOverlayEntry>();
+
+		private readonly Queue<ConditionOverlayEntry> pendingConditionOverlays =
+			new Queue<ConditionOverlayEntry>();
+
+		private GUIStyle conditionOverlayQueueStyle;
 
 		private bool isInitialized;
 
@@ -142,6 +165,22 @@ namespace DiceMaster
 					background = MakeTex(600, 400, new Color(0.2f, 0.2f, 0.2f, 1f))
 				}
 			};
+			conditionOverlayBackgroundStyle = new GUIStyle(GUI.skin.box)
+			{
+				padding = new RectOffset(16, 16, 12, 12)
+			};
+			conditionOverlayTextStyle = new GUIStyle(GUI.skin.label)
+			{
+				fontSize = Mathf.Max(17, (int)(20f * scaleFactor)),
+				richText = true,
+				wordWrap = true,
+				alignment = TextAnchor.UpperLeft
+			};
+			conditionOverlayQueueStyle = new GUIStyle(GUI.skin.label)
+			{
+				fontSize = Mathf.Max(14, (int)(16f * scaleFactor)),
+				alignment = TextAnchor.MiddleRight
+			};
 		}
 
 		private void Update()
@@ -178,6 +217,7 @@ namespace DiceMaster
 			{
 				GUI.skin.label.fontSize = (int)(baseFontSize * scaleFactor);
 			}
+			DrawConditionOverlay();
 			if (showLogWindow)
 			{
 				logWindowRect = GUILayout.Window(1, logWindowRect, DrawLogWindow, "Dice Log Output");
@@ -206,15 +246,154 @@ namespace DiceMaster
 			missionEntries.Add((missionData, key, description));
 		}
 
+		public void ShowConditionOverlay(string message)
+		{
+			if (string.IsNullOrWhiteSpace(message))
+			{
+				return;
+			}
+
+			string text = message.Trim();
+			float now = Time.realtimeSinceStartup;
+			for (int index = 0; index < activeConditionOverlays.Count; index++)
+			{
+				ConditionOverlayEntry active = activeConditionOverlays[index];
+				if (string.Equals(active.Text, text, StringComparison.Ordinal))
+				{
+					active.ExpiresAt = now + GetConditionOverlayDuration();
+					return;
+				}
+			}
+
+			foreach (ConditionOverlayEntry pending in pendingConditionOverlays)
+			{
+				if (string.Equals(pending.Text, text, StringComparison.Ordinal))
+				{
+					return;
+				}
+			}
+
+			ConditionOverlayEntry entry = new ConditionOverlayEntry { Text = text };
+			if (activeConditionOverlays.Count < MaxVisibleConditionOverlays)
+			{
+				ActivateConditionOverlay(entry, now);
+				return;
+			}
+
+			if (pendingConditionOverlays.Count >= MaxPendingConditionOverlays)
+			{
+				pendingConditionOverlays.Dequeue();
+			}
+			pendingConditionOverlays.Enqueue(entry);
+		}
+
+		private void DrawConditionOverlay()
+		{
+			float now = Time.realtimeSinceStartup;
+			UpdateConditionOverlayQueue(now);
+			if (activeConditionOverlays.Count == 0)
+			{
+				return;
+			}
+
+			float width = Mathf.Min(780f * Mathf.Max(0.8f, scaleFactor), Screen.width - 40f);
+			int previousDepth = GUI.depth;
+			Color previousColor = GUI.color;
+			GUI.depth = -900;
+
+			float spacing = 8f;
+			float availableHeight = Mathf.Max(120f, Screen.height - 120f);
+			float maxCardHeight = Mathf.Max(
+				60f,
+				(availableHeight - spacing * (activeConditionOverlays.Count - 1)) /
+				activeConditionOverlays.Count);
+			float x = Screen.width - width - 24f;
+			float y = 70f;
+
+			for (int index = 0; index < activeConditionOverlays.Count; index++)
+			{
+				ConditionOverlayEntry entry = activeConditionOverlays[index];
+				GUIContent content = new GUIContent(entry.Text);
+				float textHeight = conditionOverlayTextStyle.CalcHeight(content, width - 32f);
+				float height = Mathf.Min(textHeight + 24f, maxCardHeight);
+				Rect background = new Rect(x, y, width, height);
+				Rect textRect = new Rect(
+					background.x + 16f,
+					background.y + 12f,
+					background.width - 32f,
+					background.height - 24f);
+				float remaining = entry.ExpiresAt - now;
+				float alpha = remaining < 0.35f
+					? Mathf.Clamp01(remaining / 0.35f)
+					: 1f;
+				GUI.color = new Color(1f, 1f, 1f, alpha);
+				GUI.Label(background, GUIContent.none, conditionOverlayBackgroundStyle);
+				GUI.Label(textRect, content, conditionOverlayTextStyle);
+				y += height + spacing;
+			}
+
+			if (pendingConditionOverlays.Count > 0)
+			{
+				GUI.color = previousColor;
+				GUI.Label(
+					new Rect(x, Mathf.Min(y, Screen.height - 34f), width, 28f),
+					"另有 " + pendingConditionOverlays.Count + " 组条件等待显示",
+					conditionOverlayQueueStyle);
+			}
+
+			GUI.color = previousColor;
+			GUI.depth = previousDepth;
+		}
+
+		private void UpdateConditionOverlayQueue(float now)
+		{
+			for (int index = activeConditionOverlays.Count - 1; index >= 0; index--)
+			{
+				if (activeConditionOverlays[index].ExpiresAt <= now)
+				{
+					activeConditionOverlays.RemoveAt(index);
+				}
+			}
+
+			while (activeConditionOverlays.Count < MaxVisibleConditionOverlays &&
+				pendingConditionOverlays.Count > 0)
+			{
+				ActivateConditionOverlay(pendingConditionOverlays.Dequeue(), now);
+			}
+		}
+
+		private void ActivateConditionOverlay(ConditionOverlayEntry entry, float now)
+		{
+			entry.ExpiresAt = now + GetConditionOverlayDuration();
+			activeConditionOverlays.Add(entry);
+		}
+
+		private static float GetConditionOverlayDuration()
+		{
+			return Mathf.Clamp(
+				ConfigManager.ConditionOverlayDurationSeconds.Value,
+				1f,
+				15f);
+		}
+
 		private void DrawLogWindow(int windowID)
 		{
 			bool displayOnScreen = ConfigManager.DisplayConditionOnScreen.Value;
 			bool newDisplayOnScreen = GUILayout.Toggle(
 				displayOnScreen,
-				"剧情屏幕显示分支与任务检查");
+				"剧情屏幕显示分支条件（不阻塞操作）");
 			if (newDisplayOnScreen != displayOnScreen)
 			{
 				ConfigManager.DisplayConditionOnScreen.Value = newDisplayOnScreen;
+			}
+
+			bool displayMissionsOnScreen = ConfigManager.DisplayMissionCheckOnScreen.Value;
+			bool newDisplayMissionsOnScreen = GUILayout.Toggle(
+				displayMissionsOnScreen,
+				"剧情屏幕显示任务检查（默认关闭）");
+			if (newDisplayMissionsOnScreen != displayMissionsOnScreen)
+			{
+				ConfigManager.DisplayMissionCheckOnScreen.Value = newDisplayMissionsOnScreen;
 			}
 
 			bool displayInHistory = ConfigManager.DisplayConditionInHistory.Value;
