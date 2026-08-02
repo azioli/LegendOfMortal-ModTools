@@ -15,6 +15,13 @@ namespace DiceMaster
 {
 	internal static class OptionInfoPatch
 	{
+		private enum CheckpointKind
+		{
+			Story,
+			Branch,
+			Mission
+		}
+
 		private static string _originalDialogKey = string.Empty;
 
 		private static PositionController _positionCtrl = null;
@@ -103,7 +110,7 @@ namespace DiceMaster
 		public static void PrefixExecuteConditionResult(ConditionResultData __instance)
 		{
 			List<ConditionResultItem> fieldValue = __instance.GetFieldValue<List<ConditionResultItem>>("_items");
-			LogCheckpoint("触发剧情检查点:", fieldValue);
+			LogCheckpoint("触发剧情检查点:", fieldValue, CheckpointKind.Story);
 		}
 
 		[HarmonyPrefix]
@@ -121,7 +128,7 @@ namespace DiceMaster
 					stringBuilder.AppendLine("    时限：" + periodText);
 				}
 			}
-			PrintToNarrativeLog(stringBuilder.ToString(), isMissionCheck: true);
+			PrintToNarrativeLog(stringBuilder.ToString(), CheckpointKind.Mission);
 		}
 
 		[HarmonyPrefix]
@@ -129,7 +136,7 @@ namespace DiceMaster
 		public static void PrefixExecuteSwitchResult(SwitchResultData __instance)
 		{
 			List<ConditionResultItem> fieldValue = __instance.GetFieldValue<List<ConditionResultItem>>("_items");
-			LogCheckpoint("触发剧情分支检查点:", fieldValue);
+			LogCheckpoint("触发剧情分支检查点:", fieldValue, CheckpointKind.Branch);
 		}
 
 		[HarmonyPostfix]
@@ -199,11 +206,14 @@ namespace DiceMaster
 			return false;
 		}
 
-		private static void LogCheckpoint(string header, IEnumerable<ConditionResultItem> items)
+		private static void LogCheckpoint(
+			string header,
+			IEnumerable<ConditionResultItem> items,
+			CheckpointKind checkpointKind)
 		{
 			StringBuilder stringBuilder = new StringBuilder(header);
 			AppendConditions(items, stringBuilder);
-			PrintToNarrativeLog(stringBuilder.ToString());
+			PrintToNarrativeLog(stringBuilder.ToString(), checkpointKind);
 		}
 
 		private static void AppendConditions(IEnumerable<ConditionResultItem> items, StringBuilder logBuilder)
@@ -219,7 +229,7 @@ namespace DiceMaster
 			}
 		}
 
-		private static void PrintToNarrativeLog(string message, bool isMissionCheck = false)
+		private static void PrintToNarrativeLog(string message, CheckpointKind checkpointKind)
 		{
 			string text = Regex.Replace(message, "^\\s*$\\n|\\r", string.Empty, RegexOptions.Multiline).Trim();
 			FungusManager fungusManager = FungusManager.Instance;
@@ -234,9 +244,19 @@ namespace DiceMaster
 				narrativeLog.AddLine(entry);
 			}
 
-			bool displayOnScreen = isMissionCheck
-				? ConfigManager.DisplayMissionCheckOnScreen.Value
-				: ConfigManager.DisplayConditionOnScreen.Value;
+			bool displayOnScreen;
+			switch (checkpointKind)
+			{
+			case CheckpointKind.Story:
+				displayOnScreen = ConfigManager.DisplayStoryCheckpointOnScreen.Value;
+				break;
+			case CheckpointKind.Mission:
+				displayOnScreen = ConfigManager.DisplayMissionCheckOnScreen.Value;
+				break;
+			default:
+				displayOnScreen = ConfigManager.DisplayConditionOnScreen.Value;
+				break;
+			}
 			if (displayOnScreen && DicePlugin.Instance != null)
 			{
 				DicePlugin.Instance.ShowConditionOverlay(text);

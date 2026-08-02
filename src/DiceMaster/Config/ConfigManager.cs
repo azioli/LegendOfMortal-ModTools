@@ -18,6 +18,8 @@ namespace DiceMaster.Config
 
 		public static ConfigElement<bool> DisplayConditionOnScreen;
 
+		public static ConfigElement<bool> DisplayStoryCheckpointOnScreen;
+
 		public static ConfigElement<bool> DisplayMissionCheckOnScreen;
 
 		public static ConfigElement<float> ConditionOverlayDurationSeconds;
@@ -98,6 +100,10 @@ namespace DiceMaster.Config
 				"DisplayConditionOnScreen",
 				"Display DiceMaster branch checks in a non-blocking story overlay",
 				defaultValue: true);
+			DisplayStoryCheckpointOnScreen = new ConfigElement<bool>(
+				"DisplayStoryCheckpointOnScreen",
+				"Display story checkpoints in the non-blocking story overlay",
+				defaultValue: false);
 			DisplayMissionCheckOnScreen = new ConfigElement<bool>(
 				"DisplayMissionCheckOnScreen",
 				"Display mission checks in the non-blocking story overlay",
