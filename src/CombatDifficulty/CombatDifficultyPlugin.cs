@@ -16,13 +16,14 @@ namespace LegendOfMortalCombatDifficulty
     {
         public const string PluginGuid = "LegendOfMortal.CombatDifficulty";
         public const string PluginName = "Combat Difficulty";
-        public const string PluginVersion = "1.3.0";
+        public const string PluginVersion = "1.4.0";
 
         private static CombatDifficultyPlugin instance;
 
         private ConfigEntry<KeyCode> toggleKey;
         private ConfigEntry<bool> difficultyEnabled;
         private ConfigEntry<int> enhancementStrength;
+        private ConfigEntry<int> healthMultiplierPercent;
         private ConfigEntry<int> staminaMultiplierPercent;
         private ConfigEntry<bool> smartEnemyActions;
         private ConfigEntry<int> smartActionChance;
@@ -30,9 +31,9 @@ namespace LegendOfMortalCombatDifficulty
         private ConfigEntry<int> intentDisplayPercent;
 
         private Harmony harmony;
-        private Rect windowRect = new Rect(40f, 120f, 470f, 455f);
+        private Rect windowRect = new Rect(40f, 120f, 470f, 500f);
         private bool windowOpen;
-        private bool enemyDataScaled;
+        private bool enemyDataTemporarilyScaled;
         private bool enemyRuntimeScaled;
         private CombatStat activeEnemyData;
         private EnemyStatSnapshot enemyOriginalStats;
@@ -79,6 +80,13 @@ namespace LegendOfMortalCombatDifficulty
                 new ConfigDescription(
                     "Strength applied to every enemy. 100 is the recommended baseline.",
                     new AcceptableValueRange<int>(0, 500)));
+            healthMultiplierPercent = Config.Bind(
+                "Difficulty",
+                "HealthMultiplierPercent",
+                100,
+                new ConfigDescription(
+                    "Independent multiplier for enemy health. 100 keeps the original value.",
+                    new AcceptableValueRange<int>(100, 1000)));
             staminaMultiplierPercent = Config.Bind(
                 "Difficulty",
                 "StaminaMultiplierPercent",
@@ -150,21 +158,26 @@ namespace LegendOfMortalCombatDifficulty
             int newStrength = Mathf.RoundToInt(
                 GUILayout.HorizontalSlider(enhancementStrength.Value, 0f, 500f));
             SetConfigValue(enhancementStrength, newStrength);
-            float previewHealth;
             float previewOffense;
             float previewUtility;
             GetEnhancementScales(
                 enhancementStrength.Value,
-                out previewHealth,
                 out previewOffense,
                 out previewUtility);
             GUILayout.Label(
                 string.Format(
-                    "所有敌人：生命 ×{0:0.00}，攻击 ×{1:0.00}，体力/轻功 ×{2:0.00}",
-                    previewHealth,
+                    "所有敌人：攻击 ×{0:0.00}，体力/轻功 ×{1:0.00}",
                     previewOffense,
                     previewUtility),
                 GUI.skin.box);
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("生命倍率：", GUILayout.Width(115f));
+            int newHealthMultiplier = Mathf.RoundToInt(
+                GUILayout.HorizontalSlider(healthMultiplierPercent.Value, 100f, 1000f));
+            GUILayout.Label(newHealthMultiplier + "%", GUILayout.Width(56f));
+            GUILayout.EndHorizontal();
+            SetConfigValue(healthMultiplierPercent, newHealthMultiplier);
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("气力倍率：", GUILayout.Width(115f));
@@ -262,18 +275,19 @@ namespace LegendOfMortalCombatDifficulty
             enemyRuntimeScaled = false;
             lastPlayerAction = (CombatActionType)0;
 
+            float healthScale = GetHealthScale();
             float staminaScale = GetStaminaScale();
-            if (enhancementStrength.Value <= 0 && Mathf.Approximately(staminaScale, 1f))
+            if (enhancementStrength.Value <= 0 &&
+                Mathf.Approximately(healthScale, 1f) &&
+                Mathf.Approximately(staminaScale, 1f))
             {
                 return;
             }
 
-            float healthScale;
             float offenseScale;
             float utilityScale;
             GetEnhancementScales(
                 enhancementStrength.Value,
-                out healthScale,
                 out offenseScale,
                 out utilityScale);
             ScaleEnemyData(
@@ -282,11 +296,26 @@ namespace LegendOfMortalCombatDifficulty
                 offenseScale,
                 utilityScale,
                 staminaScale);
-            // Keep the scaled fields on the original data for the duration of the
-            // fight. ModifyHealth clamps against CombatStat.MaxHealth instead of
-            // the controller's captured MaxHealth item, and other runtime systems
-            // may also read the data object after controller initialization.
-            enemyDataScaled = true;
+            enemyDataTemporarilyScaled = true;
+        }
+
+        internal void FinishEnemyStatSetup(CombatActionController actionController)
+        {
+            if (!enemyDataTemporarilyScaled || activeEnemyData == null)
+            {
+                return;
+            }
+
+            CombatManager manager = CombatManager.Instance;
+            if (manager == null || manager.EnemyAction != actionController)
+            {
+                return;
+            }
+
+            // Restore the source object before the character status UI reads it.
+            // Runtime CombatStatItems have already captured the enhanced values.
+            enemyOriginalStats.RestoreBaseValues(activeEnemyData);
+            enemyDataTemporarilyScaled = false;
         }
 
         internal void ApplyAdaptiveDifficulty(CombatManager manager)
@@ -314,17 +343,18 @@ namespace LegendOfMortalCombatDifficulty
 
             int playerPower = GetRawPower(playerData);
             int enemyBasePower = enemyOriginalStats.BasePower;
-            float healthScale;
             float offenseScale;
             float utilityScale;
             GetEnhancementScales(
                 enhancementStrength.Value,
-                out healthScale,
                 out offenseScale,
                 out utilityScale);
+            float healthScale = GetHealthScale();
             float staminaScale = GetStaminaScale();
 
-            if (enhancementStrength.Value > 0 || !Mathf.Approximately(staminaScale, 1f))
+            if (enhancementStrength.Value > 0 ||
+                !Mathf.Approximately(healthScale, 1f) ||
+                !Mathf.Approximately(staminaScale, 1f))
             {
                 enemyData.CurrentHealth = ScalePositive(
                     enemyOriginalStats.DefaultHealth,
@@ -423,14 +453,17 @@ namespace LegendOfMortalCombatDifficulty
             return Mathf.Clamp(staminaMultiplierPercent.Value, 50, 300) / 100f;
         }
 
+        private float GetHealthScale()
+        {
+            return Mathf.Clamp(healthMultiplierPercent.Value, 100, 1000) / 100f;
+        }
+
         private static void GetEnhancementScales(
             int strengthPercent,
-            out float healthScale,
             out float offenseScale,
             out float utilityScale)
         {
             float intensity = Mathf.Clamp(strengthPercent, 0, 500) / 100f;
-            healthScale = 1f + 0.65f * intensity;
             offenseScale = 1f + 0.50f * intensity;
             utilityScale = 1f + 0.30f * intensity;
         }
@@ -617,16 +650,67 @@ namespace LegendOfMortalCombatDifficulty
 
         internal void ReleaseEnemyState()
         {
-            if (enemyDataScaled && activeEnemyData != null)
+            if (enemyDataTemporarilyScaled && activeEnemyData != null)
             {
                 enemyOriginalStats.RestoreBaseValues(activeEnemyData);
             }
 
             activeEnemyData = null;
             enemyOriginalStats = default(EnemyStatSnapshot);
-            enemyDataScaled = false;
+            enemyDataTemporarilyScaled = false;
             enemyRuntimeScaled = false;
             lastPlayerAction = (CombatActionType)0;
+        }
+
+        internal bool NeedsEnemyHealthClampOverride(CombatStatController stat)
+        {
+            return enemyRuntimeScaled &&
+                activeEnemyData != null &&
+                stat != null &&
+                stat.Data == activeEnemyData &&
+                stat.MaxHealthValue > activeEnemyData.MaxHealth;
+        }
+
+        internal IEnumerator WrapEnemyHealthModification(
+            CombatStatController stat,
+            IEnumerator original)
+        {
+            while (original != null)
+            {
+                bool moved;
+                object current = null;
+                CombatStat protectedData = activeEnemyData;
+                int originalMaxHealth = protectedData != null
+                    ? protectedData.MaxHealth
+                    : 0;
+                try
+                {
+                    if (protectedData != null)
+                    {
+                        protectedData.MaxHealth = stat.MaxHealthValue;
+                    }
+
+                    moved = original.MoveNext();
+                    if (moved)
+                    {
+                        current = original.Current;
+                    }
+                }
+                finally
+                {
+                    if (protectedData != null)
+                    {
+                        protectedData.MaxHealth = originalMaxHealth;
+                    }
+                }
+
+                if (!moved)
+                {
+                    yield break;
+                }
+
+                yield return current;
+            }
         }
 
         private static float SafeRatio(int value, int maximum)
@@ -763,6 +847,28 @@ namespace LegendOfMortalCombatDifficulty
                 }
             }
 
+            private static void Postfix(CombatActionController __instance)
+            {
+                if (instance != null)
+                {
+                    instance.FinishEnemyStatSetup(__instance);
+                }
+            }
+
+        }
+
+        [HarmonyPatch(typeof(CombatStatController), "ModifyHealth", typeof(int))]
+        private static class EnemyHealthClampPatch
+        {
+            private static void Postfix(
+                CombatStatController __instance,
+                ref IEnumerator __result)
+            {
+                if (instance != null && instance.NeedsEnemyHealthClampOverride(__instance))
+                {
+                    __result = instance.WrapEnemyHealthModification(__instance, __result);
+                }
+            }
         }
 
         [HarmonyPatch(typeof(CombatManager), "SetPlayerStat")]
