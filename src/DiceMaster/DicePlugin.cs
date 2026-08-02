@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace DiceMaster
 {
-	[BepInPlugin("DiceMaster", "DiceMaster", "1.3.0")]
+	[BepInPlugin("DiceMaster", "DiceMaster", "1.3.1")]
 	public class DicePlugin : BaseUnityPlugin
 	{
 		public static class Constants
@@ -385,6 +385,15 @@ namespace DiceMaster
 			if (newDisplayOnScreen != displayOnScreen)
 			{
 				ConfigManager.DisplayConditionOnScreen.Value = newDisplayOnScreen;
+			}
+
+			bool displayStoryCheckpointsOnScreen = ConfigManager.DisplayStoryCheckpointOnScreen.Value;
+			bool newDisplayStoryCheckpointsOnScreen = GUILayout.Toggle(
+				displayStoryCheckpointsOnScreen,
+				"剧情屏幕显示剧情检查点（默认关闭）");
+			if (newDisplayStoryCheckpointsOnScreen != displayStoryCheckpointsOnScreen)
+			{
+				ConfigManager.DisplayStoryCheckpointOnScreen.Value = newDisplayStoryCheckpointsOnScreen;
 			}
 
 			bool displayMissionsOnScreen = ConfigManager.DisplayMissionCheckOnScreen.Value;

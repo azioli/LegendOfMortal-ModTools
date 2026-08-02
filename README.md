@@ -4,7 +4,7 @@
 
 - `FlagEditor` v1.5.0
 - `FlagMappingDumper` v1.0.0
-- `DiceMaster` v1.3.0
+- `DiceMaster` v1.3.1
 - `CombatDifficulty` v1.4.2
 - `MortalCheat` v2.1.0
 - `LOM Save Slot Expander` v1.2.0
@@ -80,7 +80,7 @@ BepInEx/plugins/flag_mapping_runtime.csv
 - `OPTIONS`、`SWITCH`、`EVENTS`、`MISSIONS` 四个分页。
 - 选项结果、分支条件、随机事件和设施剧情解析。
 - 指定下一次养成事件或剧情任务。
-- 使用不调用原版浮字队列的非阻塞叠加层显示分支条件；最多同时显示三组，更多条件按顺序排队，任务检查屏幕显示独立控制并默认关闭。
+- 使用不调用原版浮字队列的非阻塞叠加层显示条件；分支、剧情检查点、任务检查各自独立控制，后两者默认关闭。
 
 详细说明见 [DiceMaster 使用说明](docs/DiceMaster_使用说明.md)。
 
