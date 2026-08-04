@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace LegendOfMortalFlagTools
 {
-    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.5.0")]
+    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.6.0")]
     public sealed class FlagEditor : BaseUnityPlugin
     {
         private enum EditorTab
@@ -29,6 +29,7 @@ namespace LegendOfMortalFlagTools
         private static ConfigEntry<bool> DisableHaremEventsSetting;
         private static ConfigEntry<bool> DisplayCheckpointUpdatesSetting;
         private static ConfigEntry<string> CheckpointColorSetting;
+        private static ConfigEntry<bool> RunInBackgroundSetting;
 
         private readonly List<FlagEntry> allFlags = new List<FlagEntry>();
         private readonly List<FlagEntry> filteredFlags = new List<FlagEntry>();
@@ -40,6 +41,7 @@ namespace LegendOfMortalFlagTools
         private ConfigEntry<bool> disableHaremEvents;
         private ConfigEntry<bool> displayCheckpointUpdates;
         private ConfigEntry<string> checkpointColor;
+        private ConfigEntry<bool> runInBackground;
         private Harmony harmony;
         private Rect windowRect = new Rect(40f, 40f, 780f, 780f);
         private Vector2 resultScroll;
@@ -86,12 +88,21 @@ namespace LegendOfMortalFlagTools
                 "CheckpointColor",
                 "#50c8ff",
                 "Rich-text color used for checkpoint update messages.");
+            runInBackground = Config.Bind(
+                "Runtime",
+                "RunInBackground",
+                true,
+                "Keep the game and Wwise audio running when the window loses focus.");
             DisableHaremEventsSetting = disableHaremEvents;
             DisplayCheckpointUpdatesSetting = displayCheckpointUpdates;
             CheckpointColorSetting = checkpointColor;
+            RunInBackgroundSetting = runInBackground;
+            runInBackground.SettingChanged += OnRunInBackgroundSettingChanged;
+            ApplyRunInBackground(runInBackground.Value, false);
 
-            harmony = new Harmony("LegendOfMortal.FlagEditor.HaremControl");
+            harmony = new Harmony("LegendOfMortal.FlagEditor");
             harmony.PatchAll();
+            PatchWwiseAudioFocusHandling();
         }
 
         private void Start()
@@ -134,9 +145,14 @@ namespace LegendOfMortalFlagTools
             {
                 harmony.UnpatchSelf();
             }
+            if (runInBackground != null)
+            {
+                runInBackground.SettingChanged -= OnRunInBackgroundSettingChanged;
+            }
             DisableHaremEventsSetting = null;
             DisplayCheckpointUpdatesSetting = null;
             CheckpointColorSetting = null;
+            RunInBackgroundSetting = null;
         }
 
         private void OnGUI()
@@ -265,6 +281,8 @@ namespace LegendOfMortalFlagTools
             }
             GUILayout.EndHorizontal();
 
+            GUILayout.Space(8f);
+            DrawBackgroundRunControl();
             GUILayout.Space(8f);
             DrawShopControl();
             GUILayout.Space(8f);
@@ -405,6 +423,134 @@ namespace LegendOfMortalFlagTools
                     ? "当前模式：全物品商店。"
                     : "当前模式：原版商店（关闭全物品扩充）。");
             GUILayout.EndVertical();
+        }
+
+        private void DrawBackgroundRunControl()
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label("后台运行");
+
+            bool enabled = runInBackground.Value;
+            bool newEnabled = GUILayout.Toggle(
+                enabled,
+                "失去焦点后继续运行并播放声音");
+            if (newEnabled != enabled)
+            {
+                runInBackground.Value = newEnabled;
+            }
+
+            GUILayout.Label(
+                enabled
+                    ? "当前：Alt+Tab 或点击其他窗口后，游戏、战斗、动画和音乐都会继续。"
+                    : "当前：使用游戏原版行为，窗口失去焦点后暂停运行及声音。");
+            GUILayout.EndVertical();
+        }
+
+        private void OnRunInBackgroundSettingChanged(object sender, EventArgs args)
+        {
+            ApplyRunInBackground(runInBackground.Value, true);
+        }
+
+        private void ApplyRunInBackground(bool enabled, bool updateStatus)
+        {
+            Application.runInBackground = enabled;
+            if (enabled)
+            {
+                TryWakeWwiseAudio();
+            }
+
+            string message = enabled
+                ? "已开启后台运行：窗口失去焦点后游戏与声音会继续。"
+                : "已关闭后台运行：恢复游戏原版失焦暂停行为。";
+            if (updateStatus)
+            {
+                statusText = message;
+            }
+            Logger.LogInfo(message);
+        }
+
+        private void TryWakeWwiseAudio()
+        {
+            try
+            {
+                Type soundEngineType = GetWwiseType(
+                    "AkSoundEngine",
+                    "AK.Wwise.Unity.API");
+                if (soundEngineType == null)
+                {
+                    return;
+                }
+
+                MethodInfo isInitialized = AccessTools.Method(
+                    soundEngineType,
+                    "IsInitialized",
+                    Type.EmptyTypes);
+                if (isInitialized == null ||
+                    !Convert.ToBoolean(isInitialized.Invoke(null, null)))
+                {
+                    return;
+                }
+
+                MethodInfo wakeup = AccessTools.Method(
+                    soundEngineType,
+                    "WakeupFromSuspend",
+                    Type.EmptyTypes);
+                MethodInfo render = AccessTools.Method(
+                    soundEngineType,
+                    "RenderAudio",
+                    Type.EmptyTypes);
+                if (wakeup != null)
+                {
+                    wakeup.Invoke(null, null);
+                }
+                if (render != null)
+                {
+                    render.Invoke(null, null);
+                }
+            }
+            catch (Exception exception)
+            {
+                Logger.LogWarning("Could not wake Wwise audio: " + exception.Message);
+            }
+        }
+
+        private void PatchWwiseAudioFocusHandling()
+        {
+            try
+            {
+                Type controllerType = GetWwiseType(
+                    "AkSoundEngineController",
+                    "AK.Wwise.Unity.MonoBehaviour");
+                MethodInfo original = controllerType == null
+                    ? null
+                    : AccessTools.Method(
+                        controllerType,
+                        "ActivateAudio",
+                        new[] { typeof(bool), typeof(bool) });
+                MethodInfo prefix = AccessTools.Method(
+                    typeof(FlagEditor),
+                    nameof(KeepWwiseAudioActivePrefix));
+                if (original == null || prefix == null)
+                {
+                    Logger.LogWarning(
+                        "Wwise focus handler was not found; background audio could not be patched.");
+                    return;
+                }
+
+                harmony.Patch(original, prefix: new HarmonyMethod(prefix));
+                Logger.LogInfo("Wwise focus-loss audio suspension patch installed.");
+            }
+            catch (Exception exception)
+            {
+                Logger.LogWarning(
+                    "Could not patch Wwise focus handling: " + exception.Message);
+            }
+        }
+
+        private static Type GetWwiseType(string typeName, string assemblyName)
+        {
+            return Type.GetType(typeName + ", " + assemblyName, false) ??
+                   AccessTools.TypeByName(typeName);
         }
 
         private void DrawHaremControl()
@@ -820,6 +966,16 @@ namespace LegendOfMortalFlagTools
         private static bool IsHaremEventsDisabled()
         {
             return DisableHaremEventsSetting != null && DisableHaremEventsSetting.Value;
+        }
+
+        private static bool IsRunInBackgroundEnabled()
+        {
+            return RunInBackgroundSetting != null && RunInBackgroundSetting.Value;
+        }
+
+        private static bool KeepWwiseAudioActivePrefix(bool activate)
+        {
+            return activate || !IsRunInBackgroundEnabled();
         }
 
         [HarmonyPatch(typeof(MissionManagerData), "SetFlag")]
