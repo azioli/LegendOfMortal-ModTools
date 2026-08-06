@@ -2,7 +2,7 @@
 
 《活侠传》BepInEx 辅助工具集。目前包含：
 
-- `FlagEditor` v1.6.0
+- `FlagEditor` v1.7.0
 - `FlagMappingDumper` v1.0.0
 - `DiceMaster` v1.3.1
 - `CombatDifficulty` v1.4.3
@@ -43,12 +43,13 @@ LegendOfMortal/
 
 游戏内按 `F7` 打开。
 
-窗口分为 `Flag 编辑`、`功能控制` 和 `人物技能` 三个独立分页；Flag 搜索与数值编辑不再和各类功能开关挤在同一页。
+窗口分为 `Flag 编辑`、`功能控制`、`人物技能` 和 `剧情脚本` 四个独立分页；Flag 搜索与数值编辑不再和各类功能开关挤在同一页。
 
 主要功能：
 
 - 搜索并修改游戏 Flag：加减、直接设值、恢复默认、撤销。
 - 枚举并修改完整 `PlayerTalent` 人物技能表。
+- 搜索和调用游戏内全部剧情 Lua 脚本，并分析关联脚本、TempScript、Flag、检查点和场景切换风险。
 - 四师兄“售卖全部物品”开关及商店重建。
 - 持久化禁用修罗场系列事件。
 - 可选地在剧情屏幕显示 `SetFlag` / `AddFlag` 检查点更新及最终数值。

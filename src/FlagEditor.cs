@@ -12,14 +12,15 @@ using UnityEngine;
 
 namespace LegendOfMortalFlagTools
 {
-    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.6.0")]
+    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.7.0")]
     public sealed class FlagEditor : BaseUnityPlugin
     {
         private enum EditorTab
         {
             Flags,
             Controls,
-            Talents
+            Talents,
+            StoryScripts
         }
 
         private static readonly FieldInfo DefaultField =
@@ -35,6 +36,7 @@ namespace LegendOfMortalFlagTools
         private readonly List<FlagEntry> filteredFlags = new List<FlagEntry>();
         private readonly List<TalentEntry> allTalents = new List<TalentEntry>();
         private readonly List<TalentEntry> filteredTalents = new List<TalentEntry>();
+        private readonly StoryScriptLauncher storyScriptLauncher = new StoryScriptLauncher();
 
         private ConfigEntry<KeyCode> toggleKey;
         private ConfigEntry<bool> allItemsShopEnabled;
@@ -189,6 +191,13 @@ namespace LegendOfMortalFlagTools
                 editorTab = EditorTab.Talents;
                 ReloadTalents();
             }
+            if (GUILayout.Button(
+                editorTab == EditorTab.StoryScripts ? "▶ 剧情脚本" : "剧情脚本",
+                GUILayout.Width(145f)))
+            {
+                editorTab = EditorTab.StoryScripts;
+                storyScriptLauncher.Reload();
+            }
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             GUILayout.Space(4f);
@@ -204,6 +213,13 @@ namespace LegendOfMortalFlagTools
                     GUILayout.Label(statusText, GUI.skin.box, GUILayout.Height(44f));
                     GUILayout.Label(
                         "提示：技能修改会进入当前存档。等级会限制在 0 到该技能的游戏上限之间，建议先备份存档。");
+                    break;
+                case EditorTab.StoryScripts:
+                    storyScriptLauncher.Draw();
+                    if (storyScriptLauncher.CloseWindowRequested)
+                    {
+                        isOpen = false;
+                    }
                     break;
                 default:
                     DrawFlagEditor();
