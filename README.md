@@ -7,6 +7,7 @@
 - `DiceMaster` v1.3.1
 - `CombatDifficulty` v1.4.3
 - `MortalCheat` v2.1.0
+- `LOM Picture Gallery` v1.1.2
 - `LOM Save Slot Expander` v1.2.0
 - `Quick Save Load` v1.0.0
 
@@ -32,6 +33,8 @@ LegendOfMortal/
       │  └─ CombatDifficulty.dll
       ├─ MortalCheat/
       │  └─ MortalCheat.dll
+      ├─ LOM_PictureGallery/
+      │  └─ LOM_PictureGallery.dll
       ├─ LOM_SaveSlotExpander/
       │  ├─ LOM_SaveSlotExpander.dll
       │  └─ LICENSE.txt
@@ -116,6 +119,20 @@ F7 数据编辑器重复的功能，方便按原来的快捷键使用：
 
 详细说明见 [MortalCheat F1 使用说明](docs/MortalCheat_使用说明.md)。
 
+## LOM Picture Gallery
+
+在游戏原有回想画面中添加“余談插畫”分页，集中阅览养成剧情的一枚绘：
+
+- 收录当前版本仍存在的 186 张余谈插画；未见插画以剪影显示。
+- 剧情中实际显示插画时自动登记为已阅，记录独立于存档槽位。
+- 点击已阅卡片可放大，再次点击或按 `Esc` 关闭。
+- 默认按 `Y`，可根据账号级已读文本记录推断安装前看过的插画；没有新增时三秒内再按一次可撤销推断结果。
+- 不依赖日语 Mod。插画使用游戏 Addressables 资源键，推断表使用稳定的剧情文本 ID；已对当前中文游戏资源完整核对。
+
+本模块基于用户提供的 `LOM Picture Gallery v1.1.0` 完整源代码适配，保留原插件 GUID、配置键名和阅览记录格式。压缩包未附带单独许可证，因此这里只记录来源与改动，不对上游代码的授权范围作额外声明。
+
+详细说明见 [LOM Picture Gallery 使用说明](docs/PictureGallery_使用说明.md)。
+
 ## LOM Save Slot Expander
 
 把原版保存/读取界面的 20 个存档位扩展为默认 100 个，可通过配置调整为 `2–999`。模块只修改界面槽位数量，不改变存档格式；移除后额外槽位中的文件仍会保留。
@@ -160,4 +177,4 @@ F7 数据编辑器重复的功能，方便按原来的快捷键使用：
 - 使用前建议备份存档。
 - 某些 Flag 是计数器或多阶段状态，不一定是简单的 `0/1`。
 - 某些 Talent 是负面状态或互斥技能，不建议在不了解用途时批量修改。
-- 战役直接获胜只在 `Mortal.Battle.GameLevelManager` 有效的 `Battle` 场景中开放。
+- 战役直接獲勝只在 `Mortal.Battle.GameLevelManager` 有效的 `Battle` 场景中开放。
