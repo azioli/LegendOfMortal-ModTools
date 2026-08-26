@@ -7,7 +7,7 @@
 - `DiceMaster` v1.3.1
 - `CombatDifficulty` v1.4.3
 - `MortalCheat` v2.1.0
-- `LOM Picture Gallery` v1.1.1
+- `LOM Picture Gallery` v1.1.2
 - `LOM Save Slot Expander` v1.2.0
 - `Quick Save Load` v1.0.0
 
@@ -121,7 +121,7 @@ F7 数据编辑器重复的功能，方便按原来的快捷键使用：
 
 ## LOM Picture Gallery
 
-在游戏原有回想画面中添加“余谈插画”分页，集中阅览养成剧情的一枚绘：
+在游戏原有回想画面中添加“余談插畫”分页，集中阅览养成剧情的一枚绘：
 
 - 收录当前版本仍存在的 186 张余谈插画；未见插画以剪影显示。
 - 剧情中实际显示插画时自动登记为已阅，记录独立于存档槽位。
