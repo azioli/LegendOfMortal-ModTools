@@ -177,4 +177,4 @@ F7 数据编辑器重复的功能，方便按原来的快捷键使用：
 - 使用前建议备份存档。
 - 某些 Flag 是计数器或多阶段状态，不一定是简单的 `0/1`。
 - 某些 Talent 是负面状态或互斥技能，不建议在不了解用途时批量修改。
-- 战役直接獲勝只在 `Mortal.Battle.GameLevelManager` 有效的 `Battle` 场景中开放。
+- 战役直接获胜只在 `Mortal.Battle.GameLevelManager` 有效的 `Battle` 场景中开放。

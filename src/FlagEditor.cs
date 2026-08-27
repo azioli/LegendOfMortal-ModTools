@@ -625,7 +625,7 @@ namespace LegendOfMortalFlagTools
 
             GUILayout.BeginHorizontal();
             GUI.enabled = canWinBattle;
-            if (GUILayout.Button("当前战役直接獲勝（友军胜利）", GUILayout.Width(245f)))
+            if (GUILayout.Button("当前战役直接获胜（友军胜利）", GUILayout.Width(245f)))
             {
                 ForceCurrentBattleWin();
             }
@@ -646,12 +646,12 @@ namespace LegendOfMortalFlagTools
             GameLevelManager battleManager = GameLevelManager.Instance;
             if (battleManager == null)
             {
-                statusText = "战役直接獲勝失败：当前不在 Battle 战役场景。";
+                statusText = "战役直接获胜失败：当前不在 Battle 战役场景。";
                 return;
             }
             if (battleManager.IsGameOver)
             {
-                statusText = "战役直接獲勝未执行：当前战役已经结束。";
+                statusText = "战役直接获胜未执行：当前战役已经结束。";
                 return;
             }
 
