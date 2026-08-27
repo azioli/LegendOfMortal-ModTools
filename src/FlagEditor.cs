@@ -6,13 +6,15 @@ using BepInEx.Configuration;
 using BepInEx.Unity.Mono;
 using HarmonyLib;
 using Mortal.Battle;
+using Mortal.Combat;
 using Mortal.Core;
 using Mortal.Story;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace LegendOfMortalFlagTools
 {
-    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.6.0")]
+    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.6.1")]
     public sealed class FlagEditor : BaseUnityPlugin
     {
         private enum EditorTab
@@ -976,6 +978,79 @@ namespace LegendOfMortalFlagTools
         private static bool KeepWwiseAudioActivePrefix(bool activate)
         {
             return activate || !IsRunInBackgroundEnabled();
+        }
+
+        // ScriptTrainer 会在普通对决菜单中动态复制“投降”按钮，并把新按钮命名为
+        // “直接获胜”。等它完成后只替换缺字的“获”，不改动按钮事件或战斗逻辑。
+        [HarmonyPatch(typeof(CombatManager), "InitCombatRound")]
+        [HarmonyAfter("ScriptTrainer.Jim97.Mortal")]
+        private static class ScriptTrainerDirectWinLabelPatch
+        {
+            private const string OriginalLabel = "直接获胜";
+            private const string FixedLabel = "直接獲胜";
+
+            private static void Postfix()
+            {
+                try
+                {
+                    CombatUIManager ui = CombatUIManager.Instance;
+                    if (ui == null)
+                    {
+                        return;
+                    }
+
+                    CommonPanel menuPanel = Traverse.Create(ui)
+                        .Field("_menuPanel")
+                        .GetValue<CommonPanel>();
+                    if (menuPanel == null)
+                    {
+                        return;
+                    }
+
+                    foreach (Text text in menuPanel.GetComponentsInChildren<Text>(true))
+                    {
+                        if (text != null && string.Equals(text.text, OriginalLabel, StringComparison.Ordinal))
+                        {
+                            text.text = FixedLabel;
+                        }
+                    }
+
+                    foreach (Component component in menuPanel.GetComponentsInChildren<Component>(true))
+                    {
+                        if (component == null ||
+                            !string.Equals(component.GetType().FullName,
+                                "Lean.Localization.LeanLocalizedText",
+                                StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        ReplaceStringProperty(component, "TranslationName");
+                        ReplaceStringProperty(component, "FallbackText");
+                    }
+                }
+                catch
+                {
+                    // ScriptTrainer 未安装或游戏界面结构变化时保持静默，不影响普通战斗。
+                }
+            }
+
+            private static void ReplaceStringProperty(Component component, string propertyName)
+            {
+                PropertyInfo property = component.GetType().GetProperty(
+                    propertyName,
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (property == null || !property.CanRead || !property.CanWrite)
+                {
+                    return;
+                }
+
+                string value = property.GetValue(component, null) as string;
+                if (string.Equals(value, OriginalLabel, StringComparison.Ordinal))
+                {
+                    property.SetValue(component, FixedLabel, null);
+                }
+            }
         }
 
         [HarmonyPatch(typeof(MissionManagerData), "SetFlag")]

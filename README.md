@@ -2,7 +2,7 @@
 
 《活侠传》BepInEx 辅助工具集。目前包含：
 
-- `FlagEditor` v1.6.0
+- `FlagEditor` v1.6.1
 - `FlagMappingDumper` v1.0.0
 - `DiceMaster` v1.3.1
 - `CombatDifficulty` v1.4.3
@@ -57,6 +57,7 @@ LegendOfMortal/
 - 可选地在剧情屏幕显示 `SetFlag` / `AddFlag` 检查点更新及最终数值。
 - 可选地让游戏失去焦点后继续运行，并阻止 Wwise 暂停背景音乐。
 - `Battle` 大规模战役直接以友军胜利进入原版结算。
+- 将原多功能 Mod 在普通对决菜单中生成的“直接获胜”按钮修正为“直接獲胜”，不改变按钮功能。
 
 四师兄商店控制需要原多功能 Mod 的 `ScriptTrainer.dll`；其余功能不要求仓库分发该第三方 DLL。
 
