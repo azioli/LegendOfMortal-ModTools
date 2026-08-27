@@ -9,10 +9,11 @@ using Mortal.Battle;
 using Mortal.Core;
 using Mortal.Story;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace LegendOfMortalFlagTools
 {
-    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.6.0")]
+    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.6.1")]
     public sealed class FlagEditor : BaseUnityPlugin
     {
         private enum EditorTab
@@ -625,7 +626,7 @@ namespace LegendOfMortalFlagTools
 
             GUILayout.BeginHorizontal();
             GUI.enabled = canWinBattle;
-            if (GUILayout.Button("当前战役直接獲勝（友军胜利）", GUILayout.Width(245f)))
+            if (GUILayout.Button("当前战役直接获胜（友军胜利）", GUILayout.Width(245f)))
             {
                 ForceCurrentBattleWin();
             }
@@ -646,12 +647,12 @@ namespace LegendOfMortalFlagTools
             GameLevelManager battleManager = GameLevelManager.Instance;
             if (battleManager == null)
             {
-                statusText = "战役直接獲勝失败：当前不在 Battle 战役场景。";
+                statusText = "战役直接获胜失败：当前不在 Battle 战役场景。";
                 return;
             }
             if (battleManager.IsGameOver)
             {
-                statusText = "战役直接獲勝未执行：当前战役已经结束。";
+                statusText = "战役直接获胜未执行：当前战役已经结束。";
                 return;
             }
 
@@ -976,6 +977,21 @@ namespace LegendOfMortalFlagTools
         private static bool KeepWwiseAudioActivePrefix(bool activate)
         {
             return activate || !IsRunInBackgroundEnabled();
+        }
+
+        // ScriptTrainer 及 Lean Localization 都可能反复设置按钮文字；在 UI 文本入口处
+        // 只替换完全匹配的标签，既能覆盖后续刷新，也不改动按钮事件或战斗逻辑。
+        [HarmonyPatch(typeof(Text), "set_text")]
+        private static class ScriptTrainerDirectWinLabelPatch
+        {
+            private static void Prefix(ref string __0)
+            {
+                if (string.Equals(__0, "直接获胜", StringComparison.Ordinal) ||
+                    string.Equals(__0, "直接獲胜", StringComparison.Ordinal))
+                {
+                    __0 = "直接獲勝";
+                }
+            }
         }
 
         [HarmonyPatch(typeof(MissionManagerData), "SetFlag")]
