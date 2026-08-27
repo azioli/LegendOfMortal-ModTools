@@ -13,14 +13,14 @@ using UnityEngine.InputSystem;
 namespace LOM_PictureGallery
 {
     /// <summary>
-    /// 在回想画面中添加“余談插畫”分页，集中阅览养成剧情的一枚绘（pic_*）。
+    /// 在回想画面中添加“余談畫”分页，集中阅览养成剧情的一枚绘（pic_*）。
     /// 未见插画以剪影显示；游戏本身没有对应阅览记录，因此使用独立文件保存。
     /// 也可以根据游戏的已读文本记录推断安装 Mod 前已经看过的插画（默认 Y 键）。
     ///
     /// 基于用户提供的 LOM Picture Gallery v1.1.0 完整源代码适配；保留原插件 GUID、
     /// 配置键名与 seen.txt 格式，以兼容已有配置和阅览记录。
     /// </summary>
-    [BepInPlugin(GUID, "LOM Picture Gallery", "1.1.2")]
+    [BepInPlugin(GUID, "LOM Picture Gallery", "1.1.3")]
     public class Plugin : BaseUnityPlugin
     {
         public const string GUID = "hals2.lom.picturegallery";
@@ -58,12 +58,12 @@ namespace LOM_PictureGallery
         {
             _log = Logger;
 
-            TabLabel = Config.Bind("显示", "TabLabel", "余談插畫",
+            TabLabel = Config.Bind("显示", "TabLabel", "余談畫",
                 "回想画面中新分页的标题。");
             // 1.1.1 曾使用简体默认值；已有 cfg 会覆盖新默认值，因此在这里自动迁移。
             if (TabLabel.Value == "余谈插画" || TabLabel.Value == "余談插画" ||
-                TabLabel.Value == "餘談插畫")
-                TabLabel.Value = "余談插畫";
+                TabLabel.Value == "余談插畫" || TabLabel.Value == "餘談插畫")
+                TabLabel.Value = "余談畫";
             LoadPerFrame = Config.Bind("显示", "LoadPerFrame", 4,
                 "每帧加载的插画数量；打开分页时卡顿可适当调低。");
             SilhouetteBrightness = Config.Bind("显示", "SilhouetteBrightness", 0.06f,

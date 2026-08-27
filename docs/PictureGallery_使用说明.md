@@ -2,7 +2,7 @@
 
 ## 功能
 
-安装后，游戏的回想画面会新增“余談插畫”分页，用于阅览养成剧情中的 186 张一枚绘。模块直接从游戏 Addressables 资源中加载图片，不需要安装日语 Mod，也不会替换游戏文本或图片资源。
+安装后，游戏的回想画面会新增“余談畫”分页，用于阅览养成剧情中的 186 张一枚绘。模块直接从游戏 Addressables 资源中加载图片，不需要安装日语 Mod，也不会替换游戏文本或图片资源。
 
 不要再把压缩包内的原版 `LOM_PictureGallery.dll` 同时放进其他 BepInEx 插件目录；两个版本使用相同 GUID，同时加载可能导致重复补丁或分页异常。
 
@@ -36,7 +36,7 @@ BepInEx/config/hals2.lom.picturegallery.cfg
 
 主要配置项：
 
-- `TabLabel`：分页标题，默认“余談插畫”。若已运行过早期适配版，旧默认标题会自动迁移。
+- `TabLabel`：分页标题，默认“余談畫”。若已运行过早期适配版，旧默认标题会自动迁移。
 - `LoadPerFrame`：每帧加载的插画数，默认 4；打开分页时卡顿可调低。
 - `SilhouetteBrightness`：未见插画亮度，默认 0.06。
 - `RecordWhileShown`：是否自动登记剧情中实际显示的插画，默认开启。
@@ -50,7 +50,7 @@ BepInEx/config/hals2.lom.picturegallery.cfg
 
 ## 当前版本兼容性
 
-适配版版本号为 `1.1.2`，保留上游插件 GUID `hals2.lom.picturegallery`。编译前已针对当前游戏版本核对：
+适配版版本号为 `1.1.3`，保留上游插件 GUID `hals2.lom.picturegallery`。编译前已针对当前游戏版本核对：
 
 - 186 个插画资源键全部仍存在于 Addressables catalog。
 - 严格与低置信度映射涉及的 2396 个唯一剧情文本 ID 全部仍存在于当前导出文本。
