@@ -6,7 +6,6 @@ using BepInEx.Configuration;
 using BepInEx.Unity.Mono;
 using HarmonyLib;
 using Mortal.Battle;
-using Mortal.Combat;
 using Mortal.Core;
 using Mortal.Story;
 using UnityEngine;
@@ -980,75 +979,17 @@ namespace LegendOfMortalFlagTools
             return activate || !IsRunInBackgroundEnabled();
         }
 
-        // ScriptTrainer 会在普通对决菜单中动态复制“投降”按钮，并把新按钮命名为
-        // “直接获胜”。等它完成后只替换缺字的“获”，不改动按钮事件或战斗逻辑。
-        [HarmonyPatch(typeof(CombatManager), "InitCombatRound")]
-        [HarmonyAfter("ScriptTrainer.Jim97.Mortal")]
+        // ScriptTrainer 及 Lean Localization 都可能反复设置按钮文字；在 UI 文本入口处
+        // 只替换完全匹配的标签，既能覆盖后续刷新，也不改动按钮事件或战斗逻辑。
+        [HarmonyPatch(typeof(Text), "set_text")]
         private static class ScriptTrainerDirectWinLabelPatch
         {
-            private const string OriginalLabel = "直接获胜";
-            private const string FixedLabel = "直接獲胜";
-
-            private static void Postfix()
+            private static void Prefix(ref string __0)
             {
-                try
+                if (string.Equals(__0, "直接获胜", StringComparison.Ordinal) ||
+                    string.Equals(__0, "直接獲胜", StringComparison.Ordinal))
                 {
-                    CombatUIManager ui = CombatUIManager.Instance;
-                    if (ui == null)
-                    {
-                        return;
-                    }
-
-                    CommonPanel menuPanel = Traverse.Create(ui)
-                        .Field("_menuPanel")
-                        .GetValue<CommonPanel>();
-                    if (menuPanel == null)
-                    {
-                        return;
-                    }
-
-                    foreach (Text text in menuPanel.GetComponentsInChildren<Text>(true))
-                    {
-                        if (text != null && string.Equals(text.text, OriginalLabel, StringComparison.Ordinal))
-                        {
-                            text.text = FixedLabel;
-                        }
-                    }
-
-                    foreach (Component component in menuPanel.GetComponentsInChildren<Component>(true))
-                    {
-                        if (component == null ||
-                            !string.Equals(component.GetType().FullName,
-                                "Lean.Localization.LeanLocalizedText",
-                                StringComparison.Ordinal))
-                        {
-                            continue;
-                        }
-
-                        ReplaceStringProperty(component, "TranslationName");
-                        ReplaceStringProperty(component, "FallbackText");
-                    }
-                }
-                catch
-                {
-                    // ScriptTrainer 未安装或游戏界面结构变化时保持静默，不影响普通战斗。
-                }
-            }
-
-            private static void ReplaceStringProperty(Component component, string propertyName)
-            {
-                PropertyInfo property = component.GetType().GetProperty(
-                    propertyName,
-                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                if (property == null || !property.CanRead || !property.CanWrite)
-                {
-                    return;
-                }
-
-                string value = property.GetValue(component, null) as string;
-                if (string.Equals(value, OriginalLabel, StringComparison.Ordinal))
-                {
-                    property.SetValue(component, FixedLabel, null);
+                    __0 = "直接獲勝";
                 }
             }
         }
