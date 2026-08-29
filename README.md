@@ -2,11 +2,12 @@
 
 《活侠传》BepInEx 辅助工具集。目前包含：
 
-- `FlagEditor` v1.7.0
+- `FlagEditor` v1.8.0
 - `FlagMappingDumper` v1.0.0
 - `DiceMaster` v1.3.1
 - `CombatDifficulty` v1.4.3
 - `MortalCheat` v2.1.0
+- `LOM Picture Gallery` v1.1.3
 - `LOM Save Slot Expander` v1.2.0
 - `Quick Save Load` v1.0.0
 
@@ -32,6 +33,8 @@ LegendOfMortal/
       │  └─ CombatDifficulty.dll
       ├─ MortalCheat/
       │  └─ MortalCheat.dll
+      ├─ LOM_PictureGallery/
+      │  └─ LOM_PictureGallery.dll
       ├─ LOM_SaveSlotExpander/
       │  ├─ LOM_SaveSlotExpander.dll
       │  └─ LICENSE.txt
@@ -52,9 +55,11 @@ LegendOfMortal/
 - 搜索和调用游戏内全部剧情 Lua 脚本，并分析关联脚本、TempScript、Flag、检查点和场景切换风险。
 - 四师兄“售卖全部物品”开关及商店重建。
 - 持久化禁用修罗场系列事件。
+- 可选将 S0702 前置剧情中的瑞笙好感门槛从不可达的 `> 200` 修正为 `> 30`。
 - 可选地在剧情屏幕显示 `SetFlag` / `AddFlag` 检查点更新及最终数值。
 - 可选地让游戏失去焦点后继续运行，并阻止 Wwise 暂停背景音乐。
 - `Battle` 大规模战役直接以友军胜利进入原版结算。
+- 将原多功能 Mod 在普通对决菜单中生成的“直接获胜”按钮修正为“直接獲勝”，不改变按钮功能。
 
 四师兄商店控制需要原多功能 Mod 的 `ScriptTrainer.dll`；其余功能不要求仓库分发该第三方 DLL。
 
@@ -116,6 +121,20 @@ F7 数据编辑器重复的功能，方便按原来的快捷键使用：
 锁定只在当前游戏运行期间生效，不会保存为 Mod 配置；被修改的游戏数值会在正常保存时进入存档。
 
 详细说明见 [MortalCheat F1 使用说明](docs/MortalCheat_使用说明.md)。
+
+## LOM Picture Gallery
+
+在游戏原有回想画面中添加“余談畫”分页，集中阅览养成剧情的一枚绘：
+
+- 收录当前版本仍存在的 186 张余谈插画；未见插画以剪影显示。
+- 剧情中实际显示插画时自动登记为已阅，记录独立于存档槽位。
+- 点击已阅卡片可放大，再次点击或按 `Esc` 关闭。
+- 默认按 `Y`，可根据账号级已读文本记录推断安装前看过的插画；没有新增时三秒内再按一次可撤销推断结果。
+- 不依赖日语 Mod。插画使用游戏 Addressables 资源键，推断表使用稳定的剧情文本 ID；已对当前中文游戏资源完整核对。
+
+本模块基于用户提供的 `LOM Picture Gallery v1.1.0` 完整源代码适配，保留原插件 GUID、配置键名和阅览记录格式。压缩包未附带单独许可证，因此这里只记录来源与改动，不对上游代码的授权范围作额外声明。
+
+详细说明见 [LOM Picture Gallery 使用说明](docs/PictureGallery_使用说明.md)。
 
 ## LOM Save Slot Expander
 

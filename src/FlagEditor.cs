@@ -9,10 +9,11 @@ using Mortal.Battle;
 using Mortal.Core;
 using Mortal.Story;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace LegendOfMortalFlagTools
 {
-    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.7.0")]
+    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.8.0")]
     public sealed class FlagEditor : BaseUnityPlugin
     {
         private enum EditorTab
@@ -27,10 +28,26 @@ namespace LegendOfMortalFlagTools
             typeof(FlagData).GetField("_default", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo TalentMaxLevelField =
             typeof(PlayerTalentData).GetField("_maxLevel", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo StatCompareOperatorField =
+            typeof(StatCompareItem).GetField("_compareOp", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo StatCompareValue1Field =
+            typeof(StatCompareItem).GetField("_value1", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo StatCompareValue2Field =
+            typeof(StatCompareItem).GetField("_value2", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly HashSet<string> S0702GateSwitches = new HashSet<string>(
+            StringComparer.OrdinalIgnoreCase)
+        {
+            "S0701_01_003",
+            "S0701_02_002",
+            "S0701_02_01_001"
+        };
         private static ConfigEntry<bool> DisableHaremEventsSetting;
+        private static ConfigEntry<bool> EnableS0702NormalTriggerSetting;
         private static ConfigEntry<bool> DisplayCheckpointUpdatesSetting;
         private static ConfigEntry<string> CheckpointColorSetting;
         private static ConfigEntry<bool> RunInBackgroundSetting;
+        [ThreadStatic]
+        private static string activeSwitchName;
 
         private readonly List<FlagEntry> allFlags = new List<FlagEntry>();
         private readonly List<FlagEntry> filteredFlags = new List<FlagEntry>();
@@ -41,6 +58,7 @@ namespace LegendOfMortalFlagTools
         private ConfigEntry<KeyCode> toggleKey;
         private ConfigEntry<bool> allItemsShopEnabled;
         private ConfigEntry<bool> disableHaremEvents;
+        private ConfigEntry<bool> enableS0702NormalTrigger;
         private ConfigEntry<bool> displayCheckpointUpdates;
         private ConfigEntry<string> checkpointColor;
         private ConfigEntry<bool> runInBackground;
@@ -80,6 +98,11 @@ namespace LegendOfMortalFlagTools
                 "DisableHaremEvents",
                 false,
                 "Block the harem event series without triggering it.");
+            enableS0702NormalTrigger = Config.Bind(
+                "StoryControl",
+                "EnableS0702NormalTrigger",
+                false,
+                "Allow S0702 to use Rui Sheng favorability > 30 instead of the unreachable > 200 gate.");
             displayCheckpointUpdates = Config.Bind(
                 "CheckpointDisplay",
                 "DisplayCheckpointUpdates",
@@ -96,6 +119,7 @@ namespace LegendOfMortalFlagTools
                 true,
                 "Keep the game and Wwise audio running when the window loses focus.");
             DisableHaremEventsSetting = disableHaremEvents;
+            EnableS0702NormalTriggerSetting = enableS0702NormalTrigger;
             DisplayCheckpointUpdatesSetting = displayCheckpointUpdates;
             CheckpointColorSetting = checkpointColor;
             RunInBackgroundSetting = runInBackground;
@@ -152,6 +176,7 @@ namespace LegendOfMortalFlagTools
                 runInBackground.SettingChanged -= OnRunInBackgroundSettingChanged;
             }
             DisableHaremEventsSetting = null;
+            EnableS0702NormalTriggerSetting = null;
             DisplayCheckpointUpdatesSetting = null;
             CheckpointColorSetting = null;
             RunInBackgroundSetting = null;
@@ -303,6 +328,8 @@ namespace LegendOfMortalFlagTools
             DrawShopControl();
             GUILayout.Space(8f);
             DrawHaremControl();
+            GUILayout.Space(8f);
+            DrawS0702Control();
             GUILayout.Space(8f);
             DrawCheckpointControl();
             GUILayout.Space(8f);
@@ -596,6 +623,31 @@ namespace LegendOfMortalFlagTools
                 disabled
                     ? "当前：已封锁 M70059=1 和 M7005 任务登记；不会启动修罗场系列事件。"
                     : "当前：使用游戏原本的事件判断；解除禁用不会主动触发或登记事件。");
+            GUILayout.EndVertical();
+        }
+
+        private void DrawS0702Control()
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label("S0702 剧情条件修正");
+
+            bool enabled = enableS0702NormalTrigger.Value;
+            bool newEnabled = GUILayout.Toggle(
+                enabled,
+                "允许 S0702 按瑞笙好感 > 30 正常触发");
+            if (newEnabled != enabled)
+            {
+                enableS0702NormalTrigger.Value = newEnabled;
+                statusText = newEnabled
+                    ? "已启用 S0702 条件修正：相关检查点会将瑞笙好感 > 200 改按 > 30 判断。"
+                    : "已关闭 S0702 条件修正：恢复游戏原本的瑞笙好感 > 200 判断。";
+                Logger.LogInfo(statusText);
+            }
+
+            GUILayout.Label(
+                enabled
+                    ? "当前：只修正通往 S0702 的三个前置检查点；其他条件仍按原版判断。"
+                    : "当前：保留作者设置的不可达好感门槛。开关不会修改存档中的实际好感值。");
             GUILayout.EndVertical();
         }
 
@@ -984,6 +1036,24 @@ namespace LegendOfMortalFlagTools
             return DisableHaremEventsSetting != null && DisableHaremEventsSetting.Value;
         }
 
+        private static bool IsS0702NormalTriggerEnabled()
+        {
+            return EnableS0702NormalTriggerSetting != null &&
+                   EnableS0702NormalTriggerSetting.Value;
+        }
+
+        private static bool IsRuiShengVariable(StatGroupVariable variable)
+        {
+            if (variable == null || string.IsNullOrEmpty(variable.name))
+            {
+                return false;
+            }
+
+            return variable.name.IndexOf("瑞笙", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   variable.name.IndexOf("ruisheng", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   variable.name.IndexOf("rui_sheng", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         private static bool IsRunInBackgroundEnabled()
         {
             return RunInBackgroundSetting != null && RunInBackgroundSetting.Value;
@@ -992,6 +1062,85 @@ namespace LegendOfMortalFlagTools
         private static bool KeepWwiseAudioActivePrefix(bool activate)
         {
             return activate || !IsRunInBackgroundEnabled();
+        }
+
+        [HarmonyPatch(typeof(SwitchResultData), "Execute")]
+        private static class TrackSwitchCheckpointPatch
+        {
+            private static void Prefix(SwitchResultData __instance, out string __state)
+            {
+                __state = activeSwitchName;
+                activeSwitchName = __instance == null ? string.Empty : __instance.name;
+            }
+
+            private static Exception Finalizer(Exception __exception, string __state)
+            {
+                activeSwitchName = __state;
+                return __exception;
+            }
+        }
+
+        [HarmonyPatch(typeof(StatCompareItem), "Check")]
+        private static class LowerS0702FavorabilityGatePatch
+        {
+            private static void Postfix(StatCompareItem __instance, ref bool __result)
+            {
+                if (!IsS0702NormalTriggerEnabled() ||
+                    !S0702GateSwitches.Contains(activeSwitchName) ||
+                    __instance == null ||
+                    StatCompareOperatorField == null ||
+                    StatCompareValue1Field == null ||
+                    StatCompareValue2Field == null)
+                {
+                    return;
+                }
+
+                StatGroupVariable value1 =
+                    StatCompareValue1Field.GetValue(__instance) as StatGroupVariable;
+                StatGroupVariable value2 =
+                    StatCompareValue2Field.GetValue(__instance) as StatGroupVariable;
+                if (value1 == null || value2 == null)
+                {
+                    return;
+                }
+
+                int result1 = value1.GetResult();
+                int result2 = value2.GetResult();
+                bool changed = false;
+                if (result1 == 200 && IsRuiShengVariable(value2))
+                {
+                    result1 = 30;
+                    changed = true;
+                }
+                if (result2 == 200 && IsRuiShengVariable(value1))
+                {
+                    result2 = 30;
+                    changed = true;
+                }
+                if (!changed)
+                {
+                    return;
+                }
+
+                StatCompareType compareOperator =
+                    (StatCompareType)StatCompareOperatorField.GetValue(__instance);
+                __result = GameStatUtils.StatCompare(result1, result2, compareOperator);
+            }
+        }
+
+        // ScriptTrainer 及 Lean Localization 都可能反复设置按钮文字；在 UI 文本入口处
+        // 只替换完全匹配的标签，既能覆盖后续刷新，也不改动按钮事件或战斗逻辑。
+        [HarmonyPatch(typeof(Text), "set_text")]
+        private static class ScriptTrainerDirectWinLabelPatch
+        {
+            private static void Prefix(ref string __0)
+            {
+                if (string.Equals(__0, "直接获胜", StringComparison.Ordinal) ||
+                    string.Equals(__0, "直接獲胜", StringComparison.Ordinal))
+                {
+                    __0 = "直接獲勝";
+                }
+            }
         }
 
         [HarmonyPatch(typeof(MissionManagerData), "SetFlag")]

@@ -35,6 +35,8 @@ $requiredFiles = @(
     (Join-Path $managedDir "Mortal.Story.dll"),
     (Join-Path $managedDir "Fungus.dll"),
     (Join-Path $managedDir "OBB.Framework.dll"),
+    (Join-Path $managedDir "Unity.Addressables.dll"),
+    (Join-Path $managedDir "Unity.ResourceManager.dll"),
     (Join-Path $managedDir "UnityEngine.dll"),
     (Join-Path $managedDir "UnityEngine.AssetBundleModule.dll"),
     (Join-Path $managedDir "UnityEngine.CoreModule.dll"),
@@ -60,6 +62,8 @@ $combatDifficultyOutputDir = Join-Path $outputDir "CombatDifficulty"
 New-Item -ItemType Directory -Force -Path $combatDifficultyOutputDir | Out-Null
 $mortalCheatOutputDir = Join-Path $outputDir "MortalCheat"
 New-Item -ItemType Directory -Force -Path $mortalCheatOutputDir | Out-Null
+$pictureGalleryOutputDir = Join-Path $outputDir "LOM_PictureGallery"
+New-Item -ItemType Directory -Force -Path $pictureGalleryOutputDir | Out-Null
 $saveSlotExpanderOutputDir = Join-Path $outputDir "LOM_SaveSlotExpander"
 New-Item -ItemType Directory -Force -Path $saveSlotExpanderOutputDir | Out-Null
 $quickSaveLoadOutputDir = Join-Path $outputDir "QuickSaveLoad"
@@ -84,7 +88,8 @@ $flagEditorArguments = @(
     "/reference:$bepInExCoreDir\0Harmony.dll",
     "/reference:$managedDir\Mortal.Battle.dll",
     "/reference:$managedDir\Mortal.Story.dll",
-    "/reference:$managedDir\Fungus.dll"
+    "/reference:$managedDir\Fungus.dll",
+    "/reference:$managedDir\UnityEngine.UI.dll"
 ) + $commonReferences + @(
     (Join-Path $PSScriptRoot "src\FlagEditor.cs"),
     (Join-Path $PSScriptRoot "src\StoryScriptLauncher.cs")
@@ -177,6 +182,34 @@ if ($LASTEXITCODE -ne 0) {
     throw "MortalCheat build failed with exit code: $LASTEXITCODE"
 }
 
+$pictureGallerySources = Get-ChildItem `
+    -LiteralPath (Join-Path $PSScriptRoot "src\PictureGallery") `
+    -Recurse `
+    -Filter "*.cs" |
+    Select-Object -ExpandProperty FullName
+
+$pictureGalleryArguments = @(
+    "/nologo",
+    "/target:library",
+    "/langversion:7.3",
+    "/optimize+",
+    "/out:$pictureGalleryOutputDir\LOM_PictureGallery.dll",
+    "/reference:$bepInExCoreDir\0Harmony.dll",
+    "/reference:$bepInExCoreDir\BepInEx.Unity.Common.dll",
+    "/reference:$managedDir\Mortal.Story.dll",
+    "/reference:$managedDir\Unity.Addressables.dll",
+    "/reference:$managedDir\Unity.ResourceManager.dll",
+    "/reference:$managedDir\UnityEngine.TextRenderingModule.dll",
+    "/reference:$managedDir\UnityEngine.UI.dll",
+    "/reference:$managedDir\UnityEngine.UIModule.dll",
+    "/reference:$managedDir\Unity.InputSystem.dll"
+) + $commonReferences + $pictureGallerySources
+
+& $compiler $pictureGalleryArguments
+if ($LASTEXITCODE -ne 0) {
+    throw "PictureGallery build failed with exit code: $LASTEXITCODE"
+}
+
 $saveSlotExpanderSources = Get-ChildItem `
     -LiteralPath (Join-Path $PSScriptRoot "src\SaveSlotExpander") `
     -Recurse `
@@ -234,5 +267,6 @@ Write-Host "  $outputDir\FlagMappingDumper.dll"
 Write-Host "  $diceMasterOutputDir\DiceMaster_Fix.dll"
 Write-Host "  $combatDifficultyOutputDir\CombatDifficulty.dll"
 Write-Host "  $mortalCheatOutputDir\MortalCheat.dll"
+Write-Host "  $pictureGalleryOutputDir\LOM_PictureGallery.dll"
 Write-Host "  $saveSlotExpanderOutputDir\LOM_SaveSlotExpander.dll"
 Write-Host "  $quickSaveLoadOutputDir\QuickSaveLoad.dll.disabled (disabled by default)"
