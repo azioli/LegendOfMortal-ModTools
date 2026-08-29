@@ -2,7 +2,7 @@
 
 《活侠传》BepInEx 辅助工具集。目前包含：
 
-- `FlagEditor` v1.6.1
+- `FlagEditor` v1.7.0
 - `FlagMappingDumper` v1.0.0
 - `DiceMaster` v1.3.1
 - `CombatDifficulty` v1.4.3
@@ -54,6 +54,7 @@ LegendOfMortal/
 - 枚举并修改完整 `PlayerTalent` 人物技能表。
 - 四师兄“售卖全部物品”开关及商店重建。
 - 持久化禁用修罗场系列事件。
+- 可选将 S0702 前置剧情中的瑞笙好感门槛从不可达的 `> 200` 修正为 `> 30`。
 - 可选地在剧情屏幕显示 `SetFlag` / `AddFlag` 检查点更新及最终数值。
 - 可选地让游戏失去焦点后继续运行，并阻止 Wwise 暂停背景音乐。
 - `Battle` 大规模战役直接以友军胜利进入原版结算。
