@@ -13,7 +13,7 @@ using UnityEngine.UI;
 
 namespace LegendOfMortalFlagTools
 {
-    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.8.0")]
+    [BepInPlugin("LegendOfMortal.FlagEditor", "Flag Editor", "1.8.1")]
     public sealed class FlagEditor : BaseUnityPlugin
     {
         private enum EditorTab
@@ -34,12 +34,20 @@ namespace LegendOfMortalFlagTools
             typeof(StatCompareItem).GetField("_value1", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo StatCompareValue2Field =
             typeof(StatCompareItem).GetField("_value2", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo MissionActiveField =
+            typeof(MissionCheckData).GetField("_active", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly HashSet<string> S0702GateSwitches = new HashSet<string>(
             StringComparer.OrdinalIgnoreCase)
         {
             "S0701_01_003",
             "S0701_02_002",
             "S0701_02_01_001"
+        };
+        private static readonly HashSet<string> S0702MissionChecks = new HashSet<string>(
+            StringComparer.OrdinalIgnoreCase)
+        {
+            "S0702_01_01",
+            "S0702_02_01"
         };
         private static ConfigEntry<bool> DisableHaremEventsSetting;
         private static ConfigEntry<bool> EnableS0702NormalTriggerSetting;
@@ -67,6 +75,7 @@ namespace LegendOfMortalFlagTools
         private Vector2 resultScroll;
         private Vector2 talentResultScroll;
         private float nextHaremEnforcementTime;
+        private float nextS0702ActivationTime;
         private bool isOpen;
         private EditorTab editorTab;
         private string searchText = string.Empty;
@@ -102,7 +111,7 @@ namespace LegendOfMortalFlagTools
                 "StoryControl",
                 "EnableS0702NormalTrigger",
                 false,
-                "Allow S0702 to use Rui Sheng favorability > 30 instead of the unreachable > 200 gate.");
+                "Enable the disabled S0702 missions and use Rui Sheng favorability > 30 instead of the unreachable > 200 gate.");
             displayCheckpointUpdates = Config.Bind(
                 "CheckpointDisplay",
                 "DisplayCheckpointUpdates",
@@ -123,6 +132,7 @@ namespace LegendOfMortalFlagTools
             DisplayCheckpointUpdatesSetting = displayCheckpointUpdates;
             CheckpointColorSetting = checkpointColor;
             RunInBackgroundSetting = runInBackground;
+            enableS0702NormalTrigger.SettingChanged += OnS0702NormalTriggerSettingChanged;
             runInBackground.SettingChanged += OnRunInBackgroundSettingChanged;
             ApplyRunInBackground(runInBackground.Value, false);
 
@@ -144,6 +154,8 @@ namespace LegendOfMortalFlagTools
                     "ScriptTrainer all-items shop initialized: " +
                     (allItemsShopEnabled.Value ? "enabled" : "disabled"));
             }
+
+            ApplyS0702MissionActivation(enableS0702NormalTrigger.Value, false);
         }
 
         private void Update()
@@ -163,6 +175,12 @@ namespace LegendOfMortalFlagTools
                 nextHaremEnforcementTime = Time.unscaledTime + 1f;
                 EnforceHaremDisabled();
             }
+
+            if (IsS0702NormalTriggerEnabled() && Time.unscaledTime >= nextS0702ActivationTime)
+            {
+                nextS0702ActivationTime = Time.unscaledTime + 1f;
+                ApplyS0702MissionActivation(true, false);
+            }
         }
 
         private void OnDestroy()
@@ -174,6 +192,11 @@ namespace LegendOfMortalFlagTools
             if (runInBackground != null)
             {
                 runInBackground.SettingChanged -= OnRunInBackgroundSettingChanged;
+            }
+            if (enableS0702NormalTrigger != null)
+            {
+                enableS0702NormalTrigger.SettingChanged -= OnS0702NormalTriggerSettingChanged;
+                ApplyS0702MissionActivation(false, false);
             }
             DisableHaremEventsSetting = null;
             EnableS0702NormalTriggerSetting = null;
@@ -629,26 +652,70 @@ namespace LegendOfMortalFlagTools
         private void DrawS0702Control()
         {
             GUILayout.BeginVertical(GUI.skin.box);
-            GUILayout.Label("S0702 剧情条件修正");
+            GUILayout.Label("S0702 自然触发");
 
             bool enabled = enableS0702NormalTrigger.Value;
             bool newEnabled = GUILayout.Toggle(
                 enabled,
-                "允许 S0702 按瑞笙好感 > 30 正常触发");
+                "启用 S0702 任务并按瑞笙好感 > 30 正常触发");
             if (newEnabled != enabled)
             {
                 enableS0702NormalTrigger.Value = newEnabled;
                 statusText = newEnabled
-                    ? "已启用 S0702 条件修正：相关检查点会将瑞笙好感 > 200 改按 > 30 判断。"
-                    : "已关闭 S0702 条件修正：恢复游戏原本的瑞笙好感 > 200 判断。";
+                    ? "已启用 S0702 自然触发：任务入口已激活，好感 > 200 改按 > 30 判断。"
+                    : "已关闭 S0702 自然触发：任务入口恢复禁用，并恢复原本的好感 > 200 判断。";
                 Logger.LogInfo(statusText);
             }
 
             GUILayout.Label(
                 enabled
-                    ? "当前：只修正通往 S0702 的三个前置检查点；其他条件仍按原版判断。"
-                    : "当前：保留作者设置的不可达好感门槛。开关不会修改存档中的实际好感值。");
+                    ? "当前：S0702 两个任务入口 active=true；日期、路线 Flag 等其他条件仍按原版判断。"
+                    : "当前：S0702 任务入口 active=false，并保留作者设置的不可达好感门槛。");
             GUILayout.EndVertical();
+        }
+
+        private void OnS0702NormalTriggerSettingChanged(object sender, EventArgs args)
+        {
+            ApplyS0702MissionActivation(enableS0702NormalTrigger.Value, true);
+        }
+
+        private void ApplyS0702MissionActivation(bool enabled, bool logResult)
+        {
+            if (MissionActiveField == null)
+            {
+                if (logResult)
+                {
+                    Logger.LogWarning("MissionCheckData._active was not found; S0702 activation was not changed.");
+                }
+                return;
+            }
+
+            MissionCheckData[] missions = Resources.FindObjectsOfTypeAll<MissionCheckData>();
+            int found = 0;
+            int changed = 0;
+            foreach (MissionCheckData mission in missions)
+            {
+                if (mission == null || !S0702MissionChecks.Contains(mission.name))
+                {
+                    continue;
+                }
+
+                found++;
+                bool current = (bool)MissionActiveField.GetValue(mission);
+                if (current != enabled)
+                {
+                    MissionActiveField.SetValue(mission, enabled);
+                    changed++;
+                }
+            }
+
+            if (logResult)
+            {
+                Logger.LogInfo(
+                    "S0702 mission activation=" + enabled +
+                    ", found=" + found +
+                    ", changed=" + changed);
+            }
         }
 
         private void DrawCheckpointControl()
