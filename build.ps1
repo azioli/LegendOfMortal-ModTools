@@ -88,9 +88,11 @@ $flagEditorArguments = @(
     "/reference:$bepInExCoreDir\0Harmony.dll",
     "/reference:$managedDir\Mortal.Battle.dll",
     "/reference:$managedDir\Mortal.Story.dll",
+    "/reference:$managedDir\Fungus.dll",
     "/reference:$managedDir\UnityEngine.UI.dll"
 ) + $commonReferences + @(
-    (Join-Path $PSScriptRoot "src\FlagEditor.cs")
+    (Join-Path $PSScriptRoot "src\FlagEditor.cs"),
+    (Join-Path $PSScriptRoot "src\StoryScriptLauncher.cs")
 )
 
 & $compiler $flagEditorArguments
