@@ -247,6 +247,9 @@ $quickSaveLoadArguments = @(
     "/langversion:7.3",
     "/optimize+",
     "/out:$quickSaveLoadOutputDir\QuickSaveLoad.dll.disabled",
+    "/reference:$managedDir\Mortal.Story.dll",
+    "/reference:$managedDir\Mortal.Free.dll",
+    "/reference:$managedDir\UnityEngine.UI.dll",
     "/reference:$managedDir\Fungus.dll",
     "/reference:$managedDir\UnityEngine.TextRenderingModule.dll"
 ) + $commonReferences + $quickSaveLoadSources

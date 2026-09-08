@@ -9,7 +9,7 @@
 - `MortalCheat` v2.1.0
 - `LOM Picture Gallery` v1.1.3
 - `LOM Save Slot Expander` v1.2.0
-- `Quick Save Load` v1.0.0
+- `Quick Save Load` v1.1.0
 
 本仓库包含自编写插件，以及经许可迁移并维护的第三方模块；不包含游戏文件、存档或运行时导出的当前存档数据。
 
@@ -151,6 +151,8 @@ F7 数据编辑器重复的功能，方便按原来的快捷键使用：
 此模块在整合包中**默认禁用**，文件名为 `QuickSaveLoad.dll.disabled`，因此 BepInEx 不会加载它，也不会占用任何快捷键。需要启用时，将文件改名为 `QuickSaveLoad.dll` 并重启游戏；启用后默认按 `F4` 快速存档、按 `F5` 快速读档，两个按键均可通过 BepInEx 配置修改。
 
 快速存档只能用于游戏原本具备完整可保存状态的场景，不能安全突破剧情演出等原版限制。它使用独立存档位，不会占用或覆盖编号存档位，也不会显示在普通存档列表中。
+
+v1.1.0 跟随剧情脚本更新的原版存档许可，自由活动则检查行动处理状态；不再通过固定菜单名称判断是否允许保存。
 
 模块会阻止在战斗、战役、标题、结局、过场剧情和场景切换期间快速存档；读取流程沿用游戏普通读档界面的任务刷新与场景重载步骤。功能参考 [yu-ituki/Mod_LegendOfMortal QuickSaveLoad](https://github.com/yu-ituki/Mod_LegendOfMortal/releases/tag/QuickSaveLoad) 的行为独立实现，没有打包上游 DLL、通用框架或 Newtonsoft 依赖。
 
