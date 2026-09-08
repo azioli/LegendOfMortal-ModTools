@@ -1,10 +1,13 @@
 using System;
+using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.Mono;
-using Fungus;
 using Mortal.Core;
+using Mortal.Free;
+using Mortal.Story;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace LegendOfMortalQuickSaveLoad
 {
@@ -13,7 +16,12 @@ namespace LegendOfMortalQuickSaveLoad
     {
         public const string PluginGuid = "LegendOfMortal.QuickSaveLoad";
         public const string PluginName = "Quick Save Load";
-        public const string PluginVersion = "1.0.0";
+        public const string PluginVersion = "1.1.0";
+
+        private static readonly FieldInfo StoryMenuField = typeof(StoryManager).GetField(
+            "_menuPanelController", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo SaveButtonField = typeof(MenuPanel).GetField(
+            "_saveButton", BindingFlags.Instance | BindingFlags.NonPublic);
 
         private const string QuickSlot = "quicksave";
         private const float ActionCooldownSeconds = 0.5f;
@@ -49,7 +57,7 @@ namespace LegendOfMortalQuickSaveLoad
                 "Safety",
                 "AllowSafeStoryMenus",
                 true,
-                "Allow quick-save in known safe Story menus such as talk choices and free-action menus.");
+                "Allow quick-save in Story when the game itself permits saving. The legacy configuration key is preserved.");
 
             Logger.LogInfo(
                 "Quick Save Load loaded. Save: " + quickSaveKey.Value +
@@ -210,29 +218,62 @@ namespace LegendOfMortalQuickSaveLoad
                     reason = "当前场景不能快速存档";
                     return false;
                 case "Story":
-                    if (!allowSafeStoryMenus.Value || !IsKnownSafeStoryMenu())
+                    if (!allowSafeStoryMenus.Value)
                     {
-                        reason = "当前剧情流程不能快速存档";
+                        reason = "配置已关闭剧情快速存档";
+                        return false;
+                    }
+                    return IsStorySaveAllowed(out reason);
+                case "Free":
+                    FreeManager free = FreeManager.Instance;
+                    if (free == null || free.IsProcessing)
+                    {
+                        reason = "自由活动尚未就绪或正在处理行动，暂时不能存档";
                         return false;
                     }
                     break;
+                default:
+                    reason = "当前场景不支持快速存档";
+                    return false;
             }
 
             reason = string.Empty;
             return true;
         }
 
-        private static bool IsKnownSafeStoryMenu()
+        private bool IsStorySaveAllowed(out string reason)
         {
-            MenuDialog menuDialog = MenuDialog.ActiveMenuDialog;
-            if (menuDialog == null || !menuDialog.IsActive())
+            reason = "游戏当前未允许剧情存档";
+            try
             {
+                StoryManager story = StoryManager.Instance;
+                if (story == null || !story.EnableAction)
+                {
+                    return false;
+                }
+
+                // StoryManager.Start initially disables saving; Lua ToggleSaveButton updates
+                // this flag directly, even while the pause menu is closed.
+                if (StoryMenuField == null || SaveButtonField == null)
+                {
+                    reason = "无法读取游戏存档许可，接口可能已更新";
+                    return false;
+                }
+                MenuPanel menu = StoryMenuField.GetValue(story) as MenuPanel;
+                Button save = menu == null ? null : SaveButtonField.GetValue(menu) as Button;
+                if (save == null || !save.interactable)
+                {
+                    return false;
+                }
+                reason = string.Empty;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                reason = "读取游戏存档许可失败，请查看日志";
+                Logger.LogWarning("Save permission check failed: " + exception);
                 return false;
             }
-
-            string dialogName = menuDialog.gameObject.name ?? string.Empty;
-            return dialogName.StartsWith("TalkMenuDialog", StringComparison.Ordinal) ||
-                dialogName.StartsWith("SectionFree01_MenuDialog", StringComparison.Ordinal);
         }
 
         private void Notify(string text, bool isError)
