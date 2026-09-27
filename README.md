@@ -3,6 +3,7 @@
 《活侠传》BepInEx 辅助工具集。目前包含：
 
 - `FlagEditor` v1.8.1
+- `ScriptTrainer` v1.1.2（本地修正版，原多功能 Mod 核心）
 - `FlagMappingDumper` v1.0.0
 - `DiceMaster` v1.3.1
 - `CombatDifficulty` v1.4.3
@@ -11,13 +12,15 @@
 - `LOM Save Slot Expander` v1.2.0
 - `Quick Save Load` v1.1.0
 
-本仓库包含自编写插件，以及经许可迁移并维护的第三方模块；不包含游戏文件、存档或运行时导出的当前存档数据。
+本仓库包含自编写插件及第三方模块；各模块来源与许可说明分别记录。ScriptTrainer 为用户提供的二进制，来源见下文。不包含游戏文件、存档或运行时导出的当前存档数据。
 
 ## 安装
 
 1. 确认游戏已经安装 BepInEx 6（Mono）。
 2. 将仓库中的 `BepInEx` 文件夹复制到游戏根目录并合并。
 3. 完全退出并重新启动游戏。
+
+仓库不包含 BepInEx 运行环境（核心库、winhttp.dll 和 doorstop_config.ini），全新游戏需先完成第 1 步。已有原多功能 Mod 时，将其原位置的 ScriptTrainer.dll 替换为仓库版本，并确认 plugins 子目录没有另一份同 GUID 的插件。个人配置和插画阅览记录需单独迁移；快速存读档仍默认禁用。
 
 安装后的主要文件：
 
@@ -26,6 +29,7 @@ LegendOfMortal/
 └─ BepInEx/
    └─ plugins/
       ├─ FlagEditor.dll
+      ├─ ScriptTrainer.dll
       ├─ FlagMappingDumper.dll
       ├─ DiceMaster/
       │  └─ DiceMaster_Fix.dll
@@ -61,7 +65,9 @@ LegendOfMortal/
 - `Battle` 大规模战役直接以友军胜利进入原版结算。
 - 将原多功能 Mod 在普通对决菜单中生成的“直接获胜”按钮修正为“直接獲勝”，不改变按钮功能。
 
-四师兄商店控制需要原多功能 Mod 的 `ScriptTrainer.dll`；其余功能不要求仓库分发该第三方 DLL。
+四师兄商店开关和普通对决“直接獲勝”按钮依赖 `ScriptTrainer.dll`，现在已随仓库附带。F7 控制商店开关，ScriptTrainer 实现商店扩展和对决按钮；F7 的战役胜利功能独立实现。
+
+ScriptTrainer 还提供好感增加倍率、讲经堂/回想解锁、原生测试面板和掷骰干预。设置保存在首次运行生成的 `BepInEx/config/ScriptTrainer.Jim97.Mortal.cfg`。迁机时可复制旧配置；未复制时会采用原插件默认值，其中回想解锁默认开启。详见 [ScriptTrainer 来源及安装说明](docs/ScriptTrainer_说明.md)。
 
 检查点显示功能参考了 [MortalControlMyDestiny](https://github.com/YaN9Yu96/MortalControlMyDestiny) 的使用体验，并在本插件中独立实现。若两边同时开启 Flag 更新显示，同一次更新会出现两条提示。
 
