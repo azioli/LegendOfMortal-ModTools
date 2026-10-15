@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.Mono;
@@ -16,7 +17,7 @@ namespace LegendOfMortalCombatDifficulty
     {
         public const string PluginGuid = "LegendOfMortal.CombatDifficulty";
         public const string PluginName = "Combat Difficulty";
-        public const string PluginVersion = "1.4.3";
+        public const string PluginVersion = "1.4.4";
 
         private static CombatDifficultyPlugin instance;
 
@@ -968,9 +969,30 @@ namespace LegendOfMortalCombatDifficulty
             }
         }
 
-        [HarmonyPatch(typeof(CombatManager), "GetEmemyAction")]
+        private static MethodBase ResolveCombatMethod(string currentName, string legacyName)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            MethodInfo method = typeof(CombatManager).GetMethod(
+                currentName, flags, null, Type.EmptyTypes, null)
+                ?? typeof(CombatManager).GetMethod(
+                    legacyName, flags, null, Type.EmptyTypes, null);
+            if (method == null)
+            {
+                throw new MissingMethodException(typeof(CombatManager).FullName,
+                    currentName + " / " + legacyName);
+            }
+
+            return method;
+        }
+
+        [HarmonyPatch]
         private static class SmartEnemyActionPatch
         {
+            private static MethodBase TargetMethod()
+            {
+                return ResolveCombatMethod("GetEnemyAction", "GetEmemyAction");
+            }
+
             private static void Postfix(
                 CombatManager __instance,
                 ref CombatActionResult __result)
@@ -994,9 +1016,14 @@ namespace LegendOfMortalCombatDifficulty
             }
         }
 
-        [HarmonyPatch(typeof(CombatManager), "GetEnemyIntension")]
+        [HarmonyPatch]
         private static class IntentDisplayPatch
         {
+            private static MethodBase TargetMethod()
+            {
+                return ResolveCombatMethod("GetEnemyIntention", "GetEnemyIntension");
+            }
+
             private static void Postfix(CombatManager __instance, ref float __result)
             {
                 if (instance != null)

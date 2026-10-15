@@ -6,7 +6,7 @@
 - `ScriptTrainer` v1.1.2（本地修正版，原多功能 Mod 核心）
 - `FlagMappingDumper` v1.0.0
 - `DiceMaster` v1.3.1
-- `CombatDifficulty` v1.4.3
+- `CombatDifficulty` v1.4.4
 - `MortalCheat` v2.1.0
 - `LOM Picture Gallery` v1.1.3
 - `LOM Save Slot Expander` v1.2.0
@@ -16,7 +16,7 @@
 
 ## 安装
 
-1. 确认游戏已经安装 BepInEx 6（Mono）。
+1. 确认游戏已经安装与 `Mortal.exe` 位数一致的 BepInEx 6（Mono）。当前 Windows 游戏为 64 位，应使用 `Unity.Mono-win-x64`；旧 32 位游戏使用 `Unity.Mono-win-x86`。游戏切换位数后，原有加载器也需要更换为相应版本。
 2. 将仓库中的 `BepInEx` 文件夹复制到游戏根目录并合并。
 3. 完全退出并重新启动游戏。
 
