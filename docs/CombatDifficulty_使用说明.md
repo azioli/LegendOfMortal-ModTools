@@ -1,6 +1,8 @@
 # CombatDifficulty 使用说明
 
-当前版本：`1.4.3`
+当前版本：`1.4.4`
+
+v1.4.4 兼容新版游戏修正后的 `GetEnemyAction` 和 `GetEnemyIntention` 方法名，同时保留旧版 `GetEmemyAction` 和 `GetEnemyIntension` 的兼容，修复更新后补丁初始化中断的问题。若所有插件按键均无响应且 BepInEx 日志未更新，还需确认加载器与游戏同为 64 位或同为 32 位。
 
 这是只针对普通 `Combat` 对战的可选难度模块，不会修改 `Battle` 大规模战役。
 插件默认关闭。
