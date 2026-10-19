@@ -20,7 +20,7 @@ namespace LOM_PictureGallery
     /// 基于用户提供的 LOM Picture Gallery v1.1.0 完整源代码适配；保留原插件 GUID、
     /// 配置键名与 seen.txt 格式，以兼容已有配置和阅览记录。
     /// </summary>
-    [BepInPlugin(GUID, "LOM Picture Gallery", "1.1.3")]
+    [BepInPlugin(GUID, "LOM Picture Gallery", "1.1.4")]
     public class Plugin : BaseUnityPlugin
     {
         public const string GUID = "hals2.lom.picturegallery";
