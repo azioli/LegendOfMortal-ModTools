@@ -128,7 +128,7 @@ namespace DiceMaster
 					stringBuilder.AppendLine("    时限：" + periodText);
 				}
 			}
-			PrintToNarrativeLog(stringBuilder.ToString(), CheckpointKind.Mission);
+			PrintCheckpoint(stringBuilder.ToString(), CheckpointKind.Mission);
 		}
 
 		[HarmonyPrefix]
@@ -213,7 +213,7 @@ namespace DiceMaster
 		{
 			StringBuilder stringBuilder = new StringBuilder(header);
 			AppendConditions(items, stringBuilder);
-			PrintToNarrativeLog(stringBuilder.ToString(), checkpointKind);
+			PrintCheckpoint(stringBuilder.ToString(), checkpointKind);
 		}
 
 		private static void AppendConditions(IEnumerable<ConditionResultItem> items, StringBuilder logBuilder)
@@ -229,19 +229,13 @@ namespace DiceMaster
 			}
 		}
 
-		private static void PrintToNarrativeLog(string message, CheckpointKind checkpointKind)
+		private static void PrintCheckpoint(string message, CheckpointKind checkpointKind)
 		{
 			string text = Regex.Replace(message, "^\\s*$\\n|\\r", string.Empty, RegexOptions.Multiline).Trim();
-			FungusManager fungusManager = FungusManager.Instance;
-			NarrativeLog narrativeLog = fungusManager == null ? null : fungusManager.NarrativeLog;
-			if (ConfigManager.DisplayConditionInHistory.Value && narrativeLog != null)
+			if (ConfigManager.DisplayConditionInHistory.Value)
 			{
-				NarrativeLogEntry entry = new NarrativeLogEntry
-				{
-					name = "DiceMaster",
-					text = "<size=18>" + text + "</size>"
-				};
-				narrativeLog.AddLine(entry);
+				// 新回想由 StoryLogData 驱动；MOD 提示只在本次会话显示，不写入存档。
+				StoryLogData.AddText("<size=18>" + text + "</size>", false);
 			}
 
 			bool displayOnScreen;

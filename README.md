@@ -5,7 +5,7 @@
 - `FlagEditor` v1.8.2
 - `ScriptTrainer` v1.1.2（本地修正版，原多功能 Mod 核心）
 - `FlagMappingDumper` v1.0.0
-- `DiceMaster` v1.3.1
+- `DiceMaster` v1.3.2
 - `CombatDifficulty` v1.4.4
 - `MortalCheat` v2.1.0
 - `LOM Picture Gallery` v1.1.4
@@ -93,6 +93,7 @@ BepInEx/plugins/flag_mapping_runtime.csv
 - 选项结果、分支条件、随机事件和设施剧情解析。
 - 指定下一次养成事件或剧情任务。
 - 使用不调用原版浮字队列的非阻塞叠加层显示条件；分支、剧情检查点、任务检查各自独立控制，后两者默认关闭。
+- 可将分支、剧情检查点和任务检查写入新版回想；这些提示不写入存档。
 
 详细说明见 [DiceMaster 使用说明](docs/DiceMaster_使用说明.md)。
 

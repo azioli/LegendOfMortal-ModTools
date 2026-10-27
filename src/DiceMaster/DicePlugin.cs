@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace DiceMaster
 {
-	[BepInPlugin("DiceMaster", "DiceMaster", "1.3.1")]
+	[BepInPlugin("DiceMaster", "DiceMaster", "1.3.2")]
 	public class DicePlugin : BaseUnityPlugin
 	{
 		public static class Constants

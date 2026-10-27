@@ -1,6 +1,6 @@
 # DiceMaster 使用说明
 
-当前版本：`1.3.1`
+当前版本：`1.3.2`
 
 本模块以当前实际安装的 `骰子大师 v3 修正版（显示选项结果）` 为功能基线，保留原来的独立窗口、配置名称和控骰输入框，并新增剧情屏幕即时显示条件。
 
@@ -34,13 +34,15 @@ EnableDiceController = false
 
 ## 条件与检查点显示
 
-原 v3 会把剧情分支、剧情检查点和任务检查结果写入回想/对话历史。
+v1.3.2 适配游戏 v1.0.6001.0 的新回想界面：剧情分支、剧情检查点和任务检查结果改由 `StoryLogData.AddText(..., false)` 写入，剧情场景与养成场景的新回想面板均可显示。原先写入 Fungus `NarrativeLog` 的内容在新版游戏中不再显示。
 
-本版本也可以在 `Tab` 窗口顶部即时开关“剧情回想记录分支与任务检查”。关闭后，之后的检查不再写入回想/对话历史；已经存在的历史记录不会被删除。对应配置为：
+可以在 `Tab` 窗口顶部即时开关“剧情回想记录分支与任务检查”。关闭后，之后的检查不再写入回想；已经显示的记录不会被该开关删除。对应配置为：
 
 ```ini
 DisplayConditionInHistory = true
 ```
+
+这些 MOD 提示保留原有富文本颜色和字号，只在本次运行的回想中显示，不写入存档，读档后会清除。新回想最多保留 300 笔记录，超过时由游戏移除最旧的内容。该开关与下方三个屏幕叠加层开关独立。
 
 本版本提供三个独立的屏幕显示开关：
 
@@ -83,7 +85,7 @@ ConditionOverlayDurationSeconds = 4.0
 - `DisplayStoryCheckpointOnScreen`：是否显示普通剧情检查点，默认关闭。
 - `DisplayMissionCheckOnScreen`：是否同时显示任务检查，默认关闭。
 - `ConditionOverlayDurationSeconds`：屏幕条件提示的真实时间秒数，默认 4 秒。
-- `DisplayConditionInHistory`：将分支与任务检查写入回想/对话历史，可在 `Tab` 窗口即时切换。
+- `DisplayConditionInHistory`：将分支、剧情检查点与任务检查写入新版回想，不写入存档，可在 `Tab` 窗口即时切换。
 - `LogMenuToggleKey`：DiceMaster 窗口按键，默认 `Tab`。
 - `SpeedUpKey`：保留原 v3 配置项以兼容旧配置。
 
