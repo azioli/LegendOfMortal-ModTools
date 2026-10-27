@@ -114,7 +114,7 @@ namespace DiceMaster.Config
 				4f);
 			DisplayConditionInHistory = new ConfigElement<bool>(
 				"DisplayConditionInHistory",
-				"Write DiceMaster branch and mission checks to narrative history",
+				"Write DiceMaster branch and mission checks to the story log without saving them",
 				defaultValue: true);
 			LogMenuToggleKey = new ConfigElement<KeyCode>("LogMenuToggleKey", "Log menu toggle key", KeyCode.Tab);
 			SpeedUpKey = new ConfigElement<KeyCode>("SpeedUpKey", "Speed up key", KeyCode.LeftControl);
