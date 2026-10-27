@@ -5,7 +5,7 @@
 - `FlagEditor` v1.8.2
 - `ScriptTrainer` v1.1.2（本地修正版，原多功能 Mod 核心）
 - `FlagMappingDumper` v1.0.0
-- `DiceMaster` v1.3.2
+- `DiceMaster` v1.3.3
 - `CombatDifficulty` v1.4.4
 - `MortalCheat` v2.1.0
 - `LOM Picture Gallery` v1.1.4
@@ -91,6 +91,7 @@ BepInEx/plugins/flag_mapping_runtime.csv
 - 控制骰点及重新掷骰。
 - `OPTIONS`、`SWITCH`、`EVENTS`、`MISSIONS` 四个分页。
 - 选项结果、分支条件、随机事件和设施剧情解析。
+- 选项效果按 Lua 分支归属解析；共用剧情的选项共享预览，额外判断下的效果以“条件：”区分。
 - 指定下一次养成事件或剧情任务。
 - 使用不调用原版浮字队列的非阻塞叠加层显示条件；分支、剧情检查点、任务检查各自独立控制，后两者默认关闭。
 - 可将分支、剧情检查点和任务检查写入新版回想；这些提示不写入存档。

@@ -9,25 +9,21 @@ namespace DiceMaster.LuaParse
 	{
 		private static readonly Lazy<LuaParser> instance = new Lazy<LuaParser>(() => new LuaParser());
 
-		private static readonly Regex indexMarkerRegex = new Regex("^\\s*--index:(O(_\\w+)+)", RegexOptions.Multiline);
-
-		private static readonly Regex endBlockRegex = new Regex("\\b(elseif|end)");
-
 		private static readonly Regex switchRegex = new Regex("checkpointmanager\\.Switch\\(([^)]*)\\)");
 
 		private static readonly Regex positionRegex = new Regex("checkpointmanager\\.Position\\(([^)]*)\\)");
-
-		private static readonly Regex modifyRegex = new Regex("\\s*statmodifymanager\\.(?!GetDisplayTime)\\w+\\(.*?\\)");
-
-		private static readonly Regex battleScenesRegex = new Regex("luamanager\\.ChangeScene\\(\"(Combat|Battle)\"");
-
-		private static readonly Regex scriptActionsRegex = new Regex("luamanager\\.SetNextScript");
 
 		public Dictionary<string, List<Action>> OptionResult;
 
 		private Dictionary<string, List<Action>> luaModification;
 
-		private Dictionary<string, List<string>> luaOptions;
+		private sealed class CachedOptions
+		{
+			public string Source;
+			public Dictionary<string, List<Action>> Results;
+		}
+
+		private readonly Dictionary<string, CachedOptions> luaOptions;
 
 		private Dictionary<string, List<string>> luaSwitchCheck;
 
@@ -39,61 +35,36 @@ namespace DiceMaster.LuaParse
 		{
 			OptionResult = new Dictionary<string, List<Action>>();
 			luaModification = new Dictionary<string, List<Action>>();
-			luaOptions = new Dictionary<string, List<string>>();
+			luaOptions = new Dictionary<string, CachedOptions>();
 			luaSwitchCheck = new Dictionary<string, List<string>>();
 			luaPositionWork = new Dictionary<string, List<string>>();
 		}
 
-		public Dictionary<string, List<Action>> ExtractOptionActionsFromLua(string friendlyName, string luaScript = "")
+		public Dictionary<string, List<Action>> ExtractOptionActionsFromLua(string friendlyName, string luaScript = null)
 		{
-			Dictionary<string, List<Action>> dictionary = new Dictionary<string, List<Action>>();
-			if (luaOptions.TryGetValue(friendlyName, out var value))
+			CachedOptions cached;
+			if (!luaOptions.TryGetValue(friendlyName, out cached) ||
+				(luaScript != null && cached.Source != luaScript))
 			{
-				foreach (string item in value)
+				if (cached != null)
 				{
-					dictionary.Add(item, OptionResult[item]);
-				}
-				return dictionary;
-			}
-			luaOptions[friendlyName] = new List<string>();
-			MatchCollection matchCollection = indexMarkerRegex.Matches(luaScript);
-			for (int i = 0; i < matchCollection.Count; i++)
-			{
-				string value2 = matchCollection[i].Groups[1].Value;
-				luaOptions[friendlyName].Add(value2);
-				if (OptionResult.ContainsKey(value2))
-				{
-					dictionary[value2] = OptionResult[value2];
-					continue;
-				}
-				int num = matchCollection[i].Index + matchCollection[i].Length;
-				int num2 = luaScript.Length;
-				if (i + 1 < matchCollection.Count)
-				{
-					num2 = Math.Min(num2, matchCollection[i + 1].Index);
-				}
-				else
-				{
-					Match match = endBlockRegex.Match(luaScript.Substring(num));
-					if (match.Success)
+					foreach (var previous in cached.Results)
 					{
-						num2 = num + match.Index;
+						List<Action> active;
+						if (OptionResult.TryGetValue(previous.Key, out active) && ReferenceEquals(active, previous.Value))
+							OptionResult.Remove(previous.Key);
 					}
 				}
-				string blockContent = luaScript.Substring(num, num2 - num);
-				List<Action> list = new List<Action>();
-				AddActionsToList(blockContent, modifyRegex, ActionType.ModifyAction, list);
-				AddActionsToList(blockContent, battleScenesRegex, ActionType.BattleScene, list);
-				dictionary[value2] = list;
-				OptionResult[value2] = list;
+				cached = new CachedOptions { Source = luaScript, Results = LuaOptionAnalyzer.ExtractOptions(luaScript) };
+				luaOptions[friendlyName] = cached;
+				luaModification.Remove(friendlyName);
+				luaSwitchCheck.Remove(friendlyName);
+				luaPositionWork.Remove(friendlyName);
 			}
-			return dictionary;
-		}
-
-		private void AddActionsToList(string blockContent, Regex regex, ActionType actionType, List<Action> actionList)
-		{
-			actionList.AddRange(from Match m in regex.Matches(blockContent)
-				select new Action(actionType, m.Value.Trim()));
+			// Refresh reused IDs even on a cache hit. Auxiliary Lua functions without menu
+			// metadata must not erase the previews of the story that called them.
+			foreach (var entry in cached.Results) OptionResult[entry.Key] = entry.Value;
+			return new Dictionary<string, List<Action>>(cached.Results);
 		}
 
 		public List<string> ExtractSwitchCheckFromLua(string friendlyName, string luaScript = "")
@@ -138,30 +109,7 @@ namespace DiceMaster.LuaParse
 			{
 				return luaModification[luaScriptName];
 			}
-			string[] array = DataHelper.LoadLuaScript(luaScriptName).Split(new string[3] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-			List<Action> list = new List<Action>();
-			bool isConditional = false;
-			string[] array2 = array;
-			for (int i = 0; i < array2.Length; i++)
-			{
-				string text = array2[i].Trim();
-				if (text.StartsWith("if") || text.StartsWith("elseif"))
-				{
-					isConditional = true;
-				}
-				else if (text.StartsWith("end"))
-				{
-					isConditional = false;
-				}
-				foreach (Match item in modifyRegex.Matches(text))
-				{
-					list.Add(new Action(ActionType.ModifyAction, item.Value, isConditional));
-				}
-				foreach (Match item2 in battleScenesRegex.Matches(text))
-				{
-					list.Add(new Action(ActionType.BattleScene, item2.Value, isConditional));
-				}
-			}
+			List<Action> list = LuaOptionAnalyzer.ExtractActions(DataHelper.LoadLuaScript(luaScriptName));
 			luaModification[luaScriptName] = list;
 			return list;
 		}
@@ -173,6 +121,14 @@ namespace DiceMaster.LuaParse
 				where !string.IsNullOrEmpty(description)
 				select description).ToList();
 			return string.Join("|", values);
+		}
+
+		public static string OptionDescription(List<Action> actions)
+		{
+			string certain = Description(actions.Where(action => !action.IsConditional).ToList());
+			string conditional = Description(actions.Where(action => action.IsConditional).ToList());
+			if (conditional.Length == 0) return certain;
+			return (certain.Length == 0 ? string.Empty : certain + "|") + "条件：" + conditional;
 		}
 	}
 }
