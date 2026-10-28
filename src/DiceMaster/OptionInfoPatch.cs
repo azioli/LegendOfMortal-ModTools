@@ -37,7 +37,7 @@ namespace DiceMaster
 			DicePlugin.Instance.ClearLogEntries();
 			foreach (KeyValuePair<string, List<DiceMaster.LuaParse.Action>> item in LuaParser.Instance.ExtractOptionActionsFromLua(friendlyName, luaString))
 			{
-				DicePlugin.Instance.AddOptionEntry(item.Key, LuaParser.Description(item.Value));
+				DicePlugin.Instance.AddOptionEntry(item.Key, LuaParser.OptionDescription(item.Value));
 			}
 			foreach (string item2 in LuaParser.Instance.ExtractSwitchCheckFromLua(friendlyName, luaString))
 			{
@@ -68,7 +68,7 @@ namespace DiceMaster
 			{
 				return;
 			}
-			string text = LuaParser.Description(value);
+			string text = LuaParser.OptionDescription(value);
 			if (!Utility.IsNullOrWhiteSpace(text))
 			{
 				string text2 = Regex.Replace(text, "<.*?>", string.Empty);
